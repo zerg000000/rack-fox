@@ -315,20 +315,21 @@ function plans(table, rack, opened, danger = false) {
   let list = all.filter((p, i) => !all.some((q, k) => k !== i && q.played.length >= p.played.length && q.secs <= p.secs && (q.played.length > p.played.length || q.secs < p.secs || k < i)));
   if (list.length) list[list.length - 1].best = true;
   if (list.length > 3) list = [list[0], ...list.slice(-2)];
+  list = list.map(p => p.steps.some(s => s.loose) ? Object.assign(explain(p.tier, table, rack, p.sets, true), p.best && { best: true }) : p);
   // also show what the joker could do now, but do not recommend it
   if (!spend && rack.some(isJ)) {
-    const p = explain('full', table, rack, solveCalm(table, rack, { joker: 1030 }));
+    const p = explain('full', table, rack, solveCalm(table, rack, { joker: 1030 }), true);
     if (p.played.some(isJ) && p.played.length > (list.length ? list[list.length - 1].played.length : 0)) { p.spends = true; list.push(p); }
   }
   return list;
 }
 
 /* ---------- Explainer: compare before and after, write the steps ---------- */
-function explain(tier, table, rack, sets) {
+function explain(tier, table, rack, sets, deep) {     // deep: search harder for the calmest order
   const where = new Map(); table.forEach((s, i) => s.forEach(t => where.set(t, i)));
   const key = s => [...s].sort((a, b) => a - b).join();
   const same = new Set(table.map(key)), changed = sets.filter(s => !same.has(key(s)));
-  const steps = order(table, changed, where), kinds = new Set(steps.map(x => x.type));
+  const steps = order(table, changed, where, deep), kinds = new Set(steps.map(x => x.type));
   const name = kinds.has('mix') || kinds.has('split') ? 'full' : kinds.has('add') ? 'add' : 'hand';   // named by what you actually do
   const out = new Set(sets.flat()), played = rack.filter(t => out.has(t)), left = rack.filter(t => !out.has(t));
   return { tier, title: TITLE[name], why: WHY[name], sets, steps, played, left, wins: !left.length,
@@ -338,15 +339,33 @@ function explain(tier, table, rack, sets) {
    Each new set grows on a site, the table set it shares most tiles with, or on free space. A step
    brings tiles to one site. We search for the order with the fewest broken sets left lying after
    each step, then the fewest steps. A step may bring only part of the tiles when that keeps things
-   legal: first add the 6 to 3 4 5, then take the 3. */
-const BROKEN = 10, STEP = 3, MESS = 8;            // MESS: the set being built is itself not a set yet
-function order(table, changed, where) {
+   legal: first add the 6 to 3 4 5, then take the 3.
+   A site may still hold tiles that belong elsewhere. Building among them would mix strangers into the
+   new set, so such a set is built somewhere else, or in open space, and the strangers stay behind. */
+const BROKEN = 10, STEP = 3, MESS = 1000;         // MESS: the set being built is itself not a set. Never worth it
+function order(table, changed, where, deep) {
+  const cap = deep ? 400 : 60, ban = new Set(), go = more => route(table, changed, where, new Set([...ban, ...more]), cap); let top = go([]);
+  // try giving up each site that holds strangers, and keep whatever leaves less lying broken
+  let work = top.work; const LIMIT = 1000;           // positions looked at: a hard table must not freeze the game
+  while (deep && top.cost > top.least && work < LIMIT) {
+    let next = null, won = null;
+    for (const k of top.shared) {
+      if (work >= LIMIT) break;
+      const x = go([k]); work += x.work; if (x.cost < (next || top).cost - .5) { next = x; won = k; }
+    }
+    if (!next) break;
+    ban.add(won); top = next;
+  }
+  while (top.cost >= MESS && top.shared.length) { top.shared.forEach(k => ban.add(k)); top = go([]); }
+  return top.steps();
+}
+function route(table, changed, where, ban, cap) {
   // sites: match table sets with new sets, largest overlap first, untouched remainders before others
   const pairs = [];
   changed.forEach((s, f) => { const by = {}; s.forEach(t => where.has(t) && (by[where.get(t)] = (by[where.get(t)] || 0) + 1)); for (const o in by) pairs.push([by[o], by[o] === s.length ? 1 : 0, f, +o]); });
   pairs.sort((a, b) => b[0] - a[0] || b[1] - a[1] || a[2] - b[2]);
   const home = changed.map(() => -1), used = new Set();
-  for (const [, , f, o] of pairs) if (home[f] < 0 && !used.has(o)) { home[f] = o; used.add(o); }
+  for (const [, , f, o] of pairs) if (home[f] < 0 && !used.has(o) && !ban.has(f + ':' + o)) { home[f] = o; used.add(o); }
   const moves = []; changed.forEach((s, f) => s.forEach(t => { if (home[f] < 0 || where.get(t) !== home[f]) moves.push({ t, f, o: where.has(t) ? where.get(t) : -1 }); }));
   const start = changed.map((_, f) => home[f] < 0 ? [] : table[home[f]]);
   const lost = [...new Set(moves.map(m => m.o))].filter(o => o >= 0 && !used.has(o)).map(o => table[o]);   // sets that are used up
@@ -356,21 +375,23 @@ function order(table, changed, where) {
   const content = (p, st) => { const out = new Set(p.base); for (const b of p.bits) if (has(st, b)) { if (moves[b].f === p.f) out.add(moves[b].t); else out.delete(moves[b].t); } return [...out]; };
   const bad = (p, st) => { let k = ''; for (const b of p.bits) k += st[b]; let v = p.memo.get(k); if (v === undefined) { const c = content(p, st); v = c.length && !layout(c).ok ? 1 : 0; p.memo.set(k, v); } return v; };
   const broken = st => sum(spots, p => bad(p, st));
-  const put = (st, bits) => { const a = [...st]; bits.forEach(b => a[b] = '1'); return a.join(''); };
+  const touched = moves.map((m, b) => spots.filter(p => p.bits.includes(b)));
+  const change = (st, nx, bits) => { let d = 0; const seen = []; for (const b of bits) for (const p of touched[b]) if (!seen.includes(p)) { seen.push(p); d += bad(p, nx) - bad(p, st); } return d; };   // only these spots can differ
+  const put = (st, bits) => { let r = '', at = 0; for (const b of bits) { r += st.slice(at, b) + '1'; at = b + 1; } return r + st.slice(at); }   // bits in rising order;
   const options = st => {
     const out = [];
     changed.forEach((_, f) => {
       const rest = moves.flatMap((m, b) => m.f === f && !has(st, b) ? [b] : []); if (!rest.length) return;
-      out.push(rest); if (rest.length < 2) return;
+      out.push([rest, put(st, rest)]); if (rest.length < 2) return;
       const parts = rest.length <= 4 ? Array.from({ length: (1 << rest.length) - 2 }, (_, k) => rest.filter((_, i) => k + 1 >> i & 1))
         : [rest.filter(b => moves[b].o < 0), ...new Set(rest.map(b => moves[b].o))].map(x => Array.isArray(x) ? x : rest.filter(b => moves[b].o === x)).concat(rest.map(b => [b]));
-      for (const part of parts) if (part.length && part.length < rest.length && !bad(spots[f], put(st, part))) out.push(part);
+      for (const part of parts) if (part.length && part.length < rest.length) { const nx = put(st, part); if (!bad(spots[f], nx)) out.push([part, nx]); }
     });
     return out;
   };
-  const todo = st => { const f = new Set(); moves.forEach((m, b) => { if (!has(st, b)) f.add(m.f); }); return f.size * STEP; };
+  const todo = st => { let n = 0, was = -1; moves.forEach((m, b) => { if (st[b] === '0' && m.f !== was) { n++; was = m.f; } }); return n * STEP; };   // moves are grouped by set
   // cheapest-first search; a tiny charge on table tiles puts plays from the rack first
-  const first = '0'.repeat(moves.length), goal = '1'.repeat(moves.length), seen = new Map([[first, { g: 0 }]]), open = new Map([[0, [first]]]);
+  const first = '0'.repeat(moves.length), goal = '1'.repeat(moves.length), seen = new Map([[first, { g: 0, b: broken(first) }]]), open = new Map([[0, [first]]]);
   const push = (f, st) => { const k = Math.round(f * 100); open.has(k) ? open.get(k).push(st) : open.set(k, [st]); };
   open.clear(); push(todo(first), first);
   let end = null, n = 0; const done = new Set();
@@ -378,14 +399,15 @@ function order(table, changed, where) {
     const k = Math.min(...open.keys()), q = open.get(k), st = q.pop(); if (!q.length) open.delete(k);
     if (done.has(st)) continue; done.add(st);
     if (st === goal) { end = st; break; }
-    const at = seen.get(st).g, greedy = ++n > 250;   // very large rebuilds: go straight for the goal from here
+    const { g: at, b: now } = seen.get(st), left = st.split('0').length - 1, greedy = ++n > cap;   // very large rebuilds: go straight for the goal from here
     if (greedy) open.clear();
-    let list = options(st).map(bits => { const nx = put(st, bits), b = broken(nx); return { nx, bits, g: at + STEP + BROKEN * b + MESS * bad(spots[moves[bits[0]].f], nx) + (sum(bits, x => moves[x].o >= 0 ? 1 : 0) + b) * .01 * (moves.length - [...st].filter(c => c === '1').length) }; });
+    let list = options(st).map(([bits, nx]) => { const b = now + change(st, nx, bits); return { nx, bits, b, g: at + STEP + BROKEN * b + MESS * bad(spots[moves[bits[0]].f], nx) + (sum(bits, x => moves[x].o >= 0 ? 1 : 0) + b) * .01 * left }; });
     if (greedy) list = [list.sort((a, b) => a.g + todo(a.nx) - b.g - todo(b.nx))[0]];
-    for (const x of list) if (greedy || !seen.has(x.nx) || x.g < seen.get(x.nx).g - 1e-9) { if (greedy) done.delete(x.nx); seen.set(x.nx, { g: x.g, prev: st, bits: x.bits }); push(x.g + todo(x.nx), x.nx); }
+    for (const x of list) if (greedy || !seen.has(x.nx) || x.g < seen.get(x.nx).g - 1e-9) { if (greedy) done.delete(x.nx); seen.set(x.nx, { g: x.g, b: x.b, prev: st, bits: x.bits }); push(x.g + todo(x.nx), x.nx); }
   }
   const path = []; for (let st = end; st && seen.get(st).prev !== undefined; st = seen.get(st).prev) path.unshift({ before: seen.get(st).prev, after: st, bits: seen.get(st).bits });
-  return path.map((p, i) => {
+  const shared = home.flatMap((o, f) => o >= 0 && table[o].some(t => !changed[f].includes(t)) ? [f + ':' + o] : []);   // sites with strangers
+  return { cost: end ? seen.get(end).g : 0, least: todo(first) + 1, shared, work: n, steps: () => path.map((p, i) => {
     const f = moves[p.bits[0]].f, spot = spots[f], was = content(spot, p.before), tiles = layout(content(spot, p.after)).order;
     const move = p.bits.map(b => moves[b].t), mine = p.bits.filter(b => moves[b].o < 0).map(b => moves[b].t), by = {};
     p.bits.filter(b => moves[b].o >= 0).forEach(b => (by[moves[b].o] ||= []).push(moves[b].t));
@@ -412,7 +434,7 @@ function order(table, changed, where) {
       secs: Math.max(4, Math.round(3 + move.length * 1.2 + (type === 'mix' ? 3 * from.length : 0) + 3 * loose)) };
     if (was.length && type !== 'add') st.home = was;
     return st;
-  });
+  }) };
 }
 function lendReason(orig, lent, rest) {
   if (!rest.length) return `The old set ${tok(orig)} is used up completely, so no loose tile is left behind.`;

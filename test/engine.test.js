@@ -166,6 +166,26 @@ test('in full games every step moves each tile once and says truly how many sets
   }
 });
 
+test('a step never leaves strangers in the set it builds', () => {
+  const T = x => x === 'J' ? 104 : t(x[0], +x.slice(1)), S = x => x.split(' ').map(T);
+  // each of these once put new tiles among old ones that had to leave a step later
+  const hard = [['r7 k7 o7|o6 r6 k6', 'r5 r8 o5 k8'], ['b6 r6 k6|k1 k2 k3 k4 k5|o1 o2 J', 'r2 o6'], ['r2 k2 o2 b2|b11 J b13|b8 b9 b10|r10 r11 r12 r13|J o12 o13', 'k1 k4 k12'], ['o2 r2 k2 b2|k3 k4 k5|b5 b6 b7 b8 b9 b10|o5 o6 o7', 'r7 k6']];
+  const look = (table, rack, list) => { for (const pl of list) pl.steps.forEach((s, k) => {
+    const set = R.applySteps(table, rack, pl.steps, k + 1).table.find(x => x.includes(s.tiles[0]));
+    assert(R.layout(set).ok, JSON.stringify({ table, rack, step: k + 1, set }));
+  }); return list; };
+  for (const [a, b] of hard) assert(look(a.split('|').map(S), S(b), R.plans(a.split('|').map(S), S(b), true)).length);
+  let n = 0;
+  for (let g = 0; g < 16; g++) {
+    const d = R.deck(rng(500 + g)), ps = [0, 1, 2].map(() => ({ rack: d.splice(0, 14), open: false })); let table = [];
+    for (let i = 0, pass = 0; pass < 3; i = (i + 1) % 3) {
+      const p = ps[i], list = look(table, p.rack, R.plans(table, p.rack, p.open, ps.some(q => q !== p && q.rack.length < 4))), b = list.find(x => x.best); n += list.length;
+      if (b) { ({ table, rack: p.rack } = R.applySteps(table, p.rack, b.steps)); p.open = true; pass = 0; if (!p.rack.length) break; } else if (d.length) { p.rack.push(d.pop()); pass = 0; } else pass++;
+    }
+  }
+  assert(n > 300);
+});
+
 test('sw.js carries the version of the files it serves (run: node stamp.js)', () => {
   const { fingerprint, stamped } = require('../stamp.js');
   assert.equal(stamped(), fingerprint());

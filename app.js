@@ -67,7 +67,7 @@ function tableHTML(cur, turn, base) {
       note = R.layout(rest).ok ? '<b class="tag ok">✓ rest is legal</b>' : later >= 0 ? `<b class="tag">rest: step ${later + 1}</b>` : '';
     }
     const can = turn && sel.size && !s.every(t => sel.has(t));
-    return `<div class="set${L.ok || grow ? '' : ' bad'}${cur && !hit.length && L.ok ? ' dim' : ''}${grow ? ' grow' : ''}${can ? ' can' : ''}${it.right ? ' right' : ''}" ${at} data-set="${i}" data-r="${L.ok ? '' : L.reason}">${grow ? `<b class="tag"><u>${cur.i + 1}</u>${cur.type === 'add' ? 'Add' : cur.shape === 'run' ? 'Run' : 'Group'}</b>` : note}${inner}${can ? `<button class="put" data-put="${i}" aria-label="Add here">+</button>` : ''}</div>`;
+    return `<div class="set${L.ok || grow || !turn ? '' : ' bad'}${cur && !hit.length && L.ok ? ' dim' : ''}${grow ? ' grow' : ''}${can ? ' can' : ''}${it.right ? ' right' : ''}" ${at} data-set="${i}" data-r="${L.ok ? '' : L.reason}">${grow ? `<b class="tag"><u>${cur.i + 1}</u>${cur.type === 'add' ? 'Add' : cur.shape === 'run' ? 'Run' : 'Group'}</b>` : note}${inner}${can ? `<button class="put" data-put="${i}" aria-label="Add here">+</button>` : ''}</div>`;
   }).join('') + '</div>';
 }
 /* The set the current step builds on: the largest one whose tiles all belong to the step.
@@ -161,6 +161,7 @@ function fly(list) {
 // in the tutorial: tiles of the lesson's goal that still have to move
 const glows = t => { const g = !tour || tour.done ? null : tour.step.goal; return !!g?.includes(t) && !G.table.some(s => s.includes(t) && s.every(x => g.includes(x))); };
 function draw() {
+  if (hurry && G.turn && !G.over) return;
   $('#fly').textContent = '';
   const inRack = new Set([...document.querySelectorAll('#rack .tile')].map(e => e.dataset.id));
   const old = new Map(), focus = document.activeElement?.dataset?.id;
@@ -182,11 +183,12 @@ function draw() {
   if (!turn || !st.idle) unsure();
   end.classList.toggle('sure', sure);
   // the pool count shows only where it matters: on the button that draws from it
-  const n = G.pool.length, act = sure ? (n ? 'Draw anyway' : 'Pass anyway') : G.over ? 'Play again' : !turn ? 'Waiting' : !st.idle ? 'End' : n ? `Draw (${n})` : 'Pass';
-  end.textContent = act; end.setAttribute('aria-label', act === 'End' ? 'End turn' : act.startsWith('Draw (') ? `Draw a tile, ${n} left` : act);
+  const n = G.pool.length, act = sure ? (n ? 'Draw anyway' : 'Pass anyway') : G.over ? 'Play again' : !turn ? 'Skip' : !st.idle ? 'End' : n ? `Draw (${n})` : 'Pass';
+  end.textContent = act; end.setAttribute('aria-label', act === 'End' ? 'End turn' : act === 'Skip' ? 'Skip to your turn' : act.startsWith('Draw (') ? `Draw a tile, ${n} left` : act);
   end.classList.toggle('pulse', !!(turn && st.ok && (!pl || !cur)) || !!(turn && st.idle && help() === 'full' && !best()));
-  end.disabled = !G.over && (!turn || !(st.ok || st.idle));
-  $('#msg').textContent = G.over || (sure ? help() !== 'off' && best() ? `You can play ${R.plural(best().played.length, 'tile')}. Tap again to draw.` : 'Tap again to draw.' : G.paused ? `Paused.${turn ? ' Tiles still move.' : ''}` : !turn ? `${G.ps[G.turn].name} is thinking.` : cur ? `Step ${cur.i + 1} of ${cur.of}: ${cur.type === 'add' ? 'fill the gap' : 'lay the set'}` : st.ok ? `${R.plural(st.played.length, 'tile')} down, all legal` : st.idle ? ((help() === 'full' || small() && help() === 'hint') && !best() ? `Best move: ${G.pool.length ? 'draw' : 'pass'}` : small() && hot.size ? `Play the ${hot.size === 1 ? '' : hot.size + ' '}pink ${hot.size === 1 ? 'tile' : 'tiles'}` : 'Your turn: tap or drag') : st.reason);
+  end.classList.toggle('skip', act === 'Skip');
+  end.disabled = !G.over && (turn ? !(st.ok || st.idle) : G.paused || hurry);
+  $('#msg').textContent = G.over || (sure ? help() !== 'off' && best() ? `You can play ${R.plural(best().played.length, 'tile')}. Tap again to draw.` : 'Tap again to draw.' : G.paused ? `Paused.${turn ? ' Tiles still move.' : ''}` : !turn ? `${G.ps[G.turn].name} is ${busy === 'play' ? 'playing' : 'thinking'}.` : cur ? `Step ${cur.i + 1} of ${cur.of}: ${cur.type === 'add' ? 'fill the gap' : 'lay the set'}` : st.ok ? `${R.plural(st.played.length, 'tile')} down, all legal` : st.idle ? ((help() === 'full' || small() && help() === 'hint') && !best() ? `Best move: ${G.pool.length ? 'draw' : 'pass'}` : small() && hot.size ? `Play the ${hot.size === 1 ? '' : hot.size + ' '}pink ${hot.size === 1 ? 'tile' : 'tiles'}` : 'Your turn: tap or drag') : st.reason);
   $('#reset').disabled = !turn || st.idle;
   face('#sort', sortBy === 'color' ? 'number' : 'color');   // shows what a press does
   $('.rackbox').classList.toggle('paused', G.paused); $('#clock').disabled = !!G.over; $('#clock').setAttribute('aria-label', G.paused ? 'Resume the clock' : 'Pause the clock');
@@ -355,7 +357,17 @@ function reorder(ids, x, y) {
 let noticeOff = 0;
 function notice(html) { const n = $('#notice'); n.innerHTML = html; n.classList.add('show'); clearTimeout(noticeOff); noticeOff = setTimeout(() => n.classList.remove('show'), 7000); }
 let waitingFor = null;                             // an opponent's next action, held while paused
-const later = (f, ms) => { const j = job; setTimeout(() => { if (j !== job) return; if (G.paused) waitingFor = f; else f(); }, ms); };
+let hurry = false, skipAt = -1e9, soon = null, busy = false;   // Skip was pressed, and when; the timed action; a half-made play is on the table
+/* An opponent's next action, after ms. It never lands while the player holds a tile.
+   After Skip nothing waits: every opponent finishes at once, and only the player's new turn is drawn. */
+const later = (f, ms) => {
+  if (hurry && !drag && !G.paused) return f();
+  const j = job; let timer = 0, over = false;
+  const go = () => { if (over) return; if (j !== job) { over = true; return; } if (drag) { timer = setTimeout(go, 120); return; } over = true; if (G.paused) waitingFor = f; else f(); };
+  timer = setTimeout(go, ms);
+  soon = () => { clearTimeout(timer); go(); };
+};
+const skipAhead = () => { hurry = true; skipAt = performance.now(); soon?.(); };
 function setPause(on) {
   if (G.over || G.paused === on) return;
   G.paused = on; if (!on) started = true;
@@ -367,15 +379,17 @@ function begin(resume) {
   sel.clear(); hint = small() && mode === 'hint' ? 1 : 0; away = false; placed = new Set();
   if (!resume) { G.left = cfg.t; }
   if (G.turn === 0) {
+    hurry = false;
     if (!resume) G.base = snap(); else me().rack = arrange(me().rack);
     list = R.plans(G.base.table, G.base.rack, me().open, danger(0));
     if (!resume || G.aim === undefined) { G.aim = -1; G.aim = advice(); }
     pick = best() ? Math.max(0, advice()) : -1;
     draw();
     if (!resume && !calm && G.log.length) $('#rack').animate([{ boxShadow: '0 0 0 3px #ffd23f' }, { boxShadow: '0 0 0 3px #ffd23f00' }], { duration: 900, easing: 'ease-out' });
-  } else { G.base = { table: G.table.map(s => s.slice()), rack: me().rack.slice() }; draw(); later(npc, 900); }
+  } else { G.base = { table: G.table.map(s => s.slice()), rack: me().rack.slice() }; draw(); later(npc, 300); }
 }
 function next() {
+  busy = false;
   if (!G.ps[G.turn].rack.length) return finish(G.turn);
   if (G.pass >= G.ps.length) return finish(-1);
   G.turn = (G.turn + 1) % G.ps.length; begin();
@@ -402,24 +416,37 @@ function endTurn(timeout) {
   next();
 }
 const tokens = ids => R.tok(R.sortTiles(ids));
+/* An opponent's turn is also the player's time to think, so it goes at the pace of a person at a table:
+   a look at the rack, then one tile after another, with a breath between sets. A turn takes a third of
+   the player's own time at most, and never over 20 seconds. */
+const BEAT = { look: 2200, draw: 900, tile: 1000, set: 900, done: 1300 };
 function npc() {
-  const i = G.turn, p = G.ps[i], plan = R.npcPlan(p.level, G.table, p.rack, p.open, danger(i));
-  if (!plan) {
+  const i = G.turn, p = G.ps[i], plan = R.npcPlan(p.level, G.table, p.rack, p.open, danger(i)), look = BEAT.look + Math.random() * 1200;
+  busy = 'look';                                   // from here on the saved game waits until the turn is over
+  if (!plan) return later(() => {
     const t = take(p);
     log(`${p.name} ${t === null ? 'passed' : 'drew a tile'}`, '', { who: p.name, note: p.open ? '' : 'Not open yet' });
-    return later(next, 700);
-  }
-  const base = { t: G.table, r: p.rack }; let k = 0; moved = new Set();
-  const step = () => {
-    k++; const r = R.applySteps(base.t, base.r, plan.steps, k);
-    G.table = r.table; G.base.table = r.table; plan.steps[k - 1].move.forEach(t => moved.add(t)); draw();
-    if (k < plan.steps.length) return later(step, 850);
-    p.rack = r.rack; p.open = true; G.pass = 0;
+    draw(); later(next, BEAT.done);
+  }, look + BEAT.draw);
+  const base = { t: G.table, r: p.rack }, shots = []; if (!hurry) moved = new Set();        // skipped turns are marked together
+  plan.steps.forEach((st, k) => {
+    const old = R.applySteps(base.t, base.r, plan.steps, k).table, move = st.tiles.filter(t => st.move.includes(t)), own = st.tiles.filter(t => !st.move.includes(t));
+    move.forEach((t, n) => {
+      const down = new Set(move.slice(0, n + 1)), set = st.tiles.filter(x => own.includes(x) || down.has(x)), at = old.findIndex(s => own.length && s.some(x => own.includes(x)));
+      const table = old.map((s, x) => x === at ? set : s.filter(y => !down.has(y))); if (at < 0) table.push(set);
+      shots.push({ t, first: !n && k, table: n === move.length - 1 ? R.applySteps(base.t, base.r, plan.steps, k + 1).table : table.filter(s => s.length) });
+    });
+  });
+  const beat = (x, i) => i ? BEAT.tile + (x.first ? BEAT.set : 0) : look, all = shots.reduce((a, x, i) => a + beat(x, i), BEAT.done);
+  const pace = Math.min(1, Math.min(20000, cfg.t ? cfg.t / 3 * 1000 : 20000) / all);
+  const lay = n => later(() => {
+    const x = shots[n]; busy = 'play'; G.table = G.base.table = x.table; moved.add(x.t); p.rack = p.rack.filter(t => t !== x.t); draw();
+    if (n + 1 < shots.length) return lay(n + 1);
+    p.open = true; G.pass = 0;
     log(`${p.name} played ${R.plural(plan.played.length, 'tile')}`, story(plan), { who: p.name, tiles: R.sortTiles(plan.played) });
-    later(next, 900);
-  };
-  // the rack is charged only when the whole plan is down, so a reload mid-play is caught by save()
-  step();
+    draw(); later(next, BEAT.done * pace);
+  }, beat(shots[n], n) * pace);
+  lay(0);
 }
 /* The result: winner first, points, what was left on each rack, and how your turns compared with the coach */
 function result(big) {
@@ -430,6 +457,7 @@ function result(big) {
     + `<p class="versus">You played <b>${pc}%</b> of the tiles the coach would have</p><div class="meter"><i style="width:${pc}%"></i></div>`;
 }
 function finish(w) {
+  hurry = false;
   const pts = G.ps.map(p => p.rack.reduce((a, t) => a + R.points(t), 0));
   if (w < 0) w = pts.indexOf(Math.min(...pts));
   G.over = `${w ? G.ps[w].name + ' wins' : 'You win'}${G.ps[w].rack.length ? ' with the lowest rack' : ''}.`;
@@ -442,7 +470,7 @@ function finish(w) {
 const castOf = (n, l) => n === 1 ? [CAST[l === 'mixed' ? 1 : ['easy', 'medium', 'hard'].indexOf(l)]] : n === 2 ? [CAST[1], CAST[2]] : CAST;
 function deal() {
   panel(''); if ($('#result').open) $('#result').close();
-  job++; waitingFor = null; started = false; moved = new Set(); clean();
+  job++; waitingFor = null; busy = hurry = false; started = false; moved = new Set(); clean();
   const d = R.deck(), cast = castOf(cfg.n, cfg.l);
   const ps = [{ name: 'You' }, ...cast.map(c => ({ name: c.n, level: cfg.l === 'mixed' ? c.l : cfg.l }))];
   ps.forEach(p => { p.rack = d.splice(0, 14); p.open = false; });
@@ -453,7 +481,7 @@ function deal() {
 }
 let kept = null;
 function save() {
-  if (tour) return;                                // the tutorial's table is never stored
+  if (tour || busy) return;                        // the tutorial's table is never stored, nor an opponent's half-made play
   // opponents' half-finished plays are never stored: keep the last state with all 106 tiles
   const count = G.pool.length + G.table.flat().length + G.ps.reduce((a, p) => a + p.rack.length, 0);
   if (count === 106) { kept = JSON.parse(JSON.stringify({ G, cfg, mode, sortBy, guide, manual, toured })); try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch {} }
@@ -507,7 +535,7 @@ const clean = () => { rackTurn = ''; $('#rack').innerHTML = $('#table').innerHTM
 function endTour() {
   const b = tour.back; tour = null; toured = b.toured = true; document.body.classList.remove('touring', 'ask'); point();
   document.querySelectorAll('#aid button').forEach(b => b.disabled = false);
-  job++; waitingFor = null; started = false; moved = new Set(); clean(); start(b);
+  job++; waitingFor = null; busy = hurry = false; started = false; moved = new Set(); clean(); start(b);
 }
 function tourNext() {
   if (++tour.i >= tour.steps.length) return endTour();
@@ -726,8 +754,10 @@ $('#sort').onclick = () => { sortBy = sortBy === 'color' ? 'number' : 'color'; m
    the coach off always, because asking only sometimes would give the answer away. */
 const askFirst = () => !me().open ? !!best() : help() === 'off' || !!best() || sel.size > 0 && list.length > 0;
 $('#end').onclick = () => {
+  if (performance.now() - skipAt < 700) return;    // a second tap on Skip must not draw or deal
   if (G.over) return deal();
   if (tour) return tourEnd();
+  if (!myTurn()) return skipAhead();
   if (R.check(G.base, G.table, me().rack, me().open).idle && askFirst()) {
     if (!sure) { sure = performance.now(); clearTimeout(sureOff); sureOff = setTimeout(() => { unsure(); if (!drag) draw(); }, 4000); return draw(); }
     if (performance.now() - sure < 300) return;    // a double tap is one tap
