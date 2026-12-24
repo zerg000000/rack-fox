@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How to practise Rummikub alone: solver, offline play and tips | Rack Fox</title>
+<meta name="description" content="Practise Rummikub on your own: play computer opponents offline, see a solver's best move step by step, and learn opening with 30, joker timing and rearranging.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://zerg000000.github.io/rack-fox/guide.html">
+<meta property="og:url" content="https://zerg000000.github.io/rack-fox/guide.html">
+<meta property="og:image" content="https://zerg000000.github.io/rack-fox/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Rack Fox, tile rummy practice with a coach">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:site_name" content="Rack Fox">
+<meta property="og:title" content="How to practise Rummikub alone: solver, offline play and tips | Rack Fox">
+<meta property="og:description" content="Practise Rummikub on your own: play computer opponents offline, see a solver's best move step by step, and learn opening with 30, joker timing and rearranging.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cpath%20d%3D%22M7%205l12%209h10L41%205l1%2022L24%2045%206%2027z%22%20fill%3D%22%23e8762c%22/%3E%3Cpath%20d%3D%22M29%2014L41%205l1%2022-18%2018z%22%20fill%3D%22%23c95d1b%22/%3E%3Cpath%20d%3D%22M6%2027l12%201%206%209%206-9%2012-1-18%2018z%22%20fill%3D%22%23fff3e2%22/%3E%3Ccircle%20cx%3D%2217%22%20cy%3D%2223%22%20r%3D%222.4%22/%3E%3Ccircle%20cx%3D%2231%22%20cy%3D%2223%22%20r%3D%222.4%22/%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%2238%22%20r%3D%223%22/%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "en", "mainEntity": [{"@type": "Question", "name": "How can I practise Rummikub alone?", "acceptedAnswer": {"@type": "Answer", "text": "Play a tile rummy game against computer opponents, and compare each of your turns with the best play. Rack Fox does both: it deals you a rack, plays one to three opponents, and shows what a solver would have done. Start with no time limit, then work down to 90, 60 and 30 seconds."}}, {"@type": "Question", "name": "Is there a Rummikub solver that shows the best move?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Rack Fox has a solver that looks at every way to share out the table and your rack, and finds the play that gets the most tiles out. The coach then shows it step by step. It works on the game you play in Rack Fox, and on a real one: open the solver, enter your rack and the sets on the table, and it shows the best play."}}, {"@type": "Question", "name": "Can I play offline?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. The opponents and the solver run on your device, so there is no server and no account. Open the game once with internet. After that most browsers can open it again without a connection."}}, {"@type": "Question", "name": "How do I make the first 30 points?", "acceptedAnswer": {"@type": "Answer", "text": "Your first play must add up to at least 30 points, using only tiles from your own rack. You can combine sets: 10 10 10 is 30, and 4 5 6 with 5 5 5 is also 30. A joker counts as the tile it stands for."}}, {"@type": "Question", "name": "When should I keep the joker?", "acceptedAnswer": {"@type": "Answer", "text": "Keep it for your winning move, unless you need it to open or an opponent has three tiles or fewer. In about 5,800 simulated two-player games, a player who spent the joker at once won 47.4% against a player who saved it. If you lose with a joker on your rack, it costs you 30 points."}}, {"@type": "Question", "name": "How do I rearrange sets on the table?", "acceptedAnswer": {"@type": "Answer", "text": "Look for tiles the table can spare: the fourth tile of a group, or the end of a run of four or more. Add before you take. Say the table has red 3 4 5 and you hold red 6, blue 3 and black 3. Add the red 6 first, then take the red 3 to make a group of 3s. All your tiles are down, and 4 5 6 is still a legal run."}}, {"@type": "Question", "name": "Which tiles are best to hold?", "acceptedAnswer": {"@type": "Answer", "text": "The numbers 3 to 11 each fit three different runs of three. A 2 or 12 fits two, and a 1 or 13 fits only one. Treat that as a tie-breaker. In our test games, choosing to keep middle numbers made no measurable difference."}}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c2226);--ink:light-dark(#11292c,#e6f1ef);--line:light-dark(#cfdcdb,#24464b)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:light-dark(#0e6a70,#0a3f45);color:#f3fbf8;padding:40px 20px 44px}header>div,main,footer{max-width:720px;margin:auto}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;color:inherit;text-decoration:none}.brand svg{width:44px;height:44px}
+h1{font-size:clamp(32px,6vw,46px);line-height:1.08;margin:22px 0 12px;text-wrap:balance}h2{font-size:24px;line-height:1.2;margin:0 0 8px}p{margin:0}
+.go{display:inline-block;margin-top:22px;padding:12px 22px;border-radius:10px;background:#ffd23f;color:#2b2100;font-weight:700;text-decoration:none}
+main{padding:12px 20px 40px}section{padding:26px 0;border-bottom:1px solid var(--line)}
+figure{margin:18px 0 0;padding:16px;border-radius:14px;background:light-dark(#0e6a70,#0a3f45);color:#f3fbf8}figure div{display:flex;flex-wrap:wrap;gap:4px}figure span{width:18px}figcaption{margin:8px 0 14px;font-size:15px}figcaption:last-child{margin-bottom:0}
+figure i{font-style:normal;font-weight:700;font-size:20px;width:36px;height:46px;display:grid;place-items:center;border-radius:7px;background:#fffaf0;box-shadow:0 3px 0 #d9cbb0}.r{color:#b81523}.b{color:#0f4fae}.k{color:#1d1d1f}figure .new{outline:3px solid #ffd23f}
+footer{padding:0 20px 48px;font-size:14px}:focus-visible{outline:3px solid #ffd23f;outline-offset:3px}
+</style>
+</head>
+<body>
+<header><div>
+<a class="brand" href="index.html"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 5l12 9h10L41 5l1 22L24 45 6 27z" fill="#e8762c"/><path d="M29 14L41 5l1 22-18 18z" fill="#c95d1b"/><path d="M6 27l12 1 6 9 6-9 12-1-18 18z" fill="#fff3e2"/><circle cx="17" cy="23" r="2.4"/><circle cx="31" cy="23" r="2.4"/><circle cx="24" cy="38" r="3"/></svg>Rack Fox</a>
+<h1>How to practise Rummikub alone</h1>
+<p>Play computer opponents, compare each turn with a solver’s best move, and repeat with less time. Rack Fox is a free tile rummy game that does this in your browser, online or offline.</p>
+<a class="go" href="index.html">Play Rack Fox</a> <a class="go" href="solver.html">Solve a real table</a>
+</div></header>
+<main>
+<section id="how-can-i-practise-rummikub-alone"><h2>How can I practise Rummikub alone?</h2><p>Play a tile rummy game against computer opponents, and compare each of your turns with the best play. Rack Fox does both: it deals you a rack, plays one to three opponents, and shows what a solver would have done. Start with no time limit, then work down to 90, 60 and 30 seconds.</p></section>
+<section id="is-there-a-rummikub-solver-that"><h2>Is there a Rummikub solver that shows the best move?</h2><p>Yes. Rack Fox has a solver that looks at every way to share out the table and your rack, and finds the play that gets the most tiles out. The coach then shows it step by step. It works on the game you play in Rack Fox, and on a real one: open the solver, enter your rack and the sets on the table, and it shows the best play.</p></section>
+<section id="can-i-play-offline"><h2>Can I play offline?</h2><p>Yes. The opponents and the solver run on your device, so there is no server and no account. Open the game once with internet. After that most browsers can open it again without a connection.</p></section>
+<section id="how-do-i-make-the-first"><h2>How do I make the first 30 points?</h2><p>Your first play must add up to at least 30 points, using only tiles from your own rack. You can combine sets: 10 10 10 is 30, and 4 5 6 with 5 5 5 is also 30. A joker counts as the tile it stands for.</p></section>
+<section id="when-should-i-keep-the-joker"><h2>When should I keep the joker?</h2><p>Keep it for your winning move, unless you need it to open or an opponent has three tiles or fewer. In about 5,800 simulated two-player games, a player who spent the joker at once won 47.4% against a player who saved it. If you lose with a joker on your rack, it costs you 30 points.</p></section>
+<section id="how-do-i-rearrange-sets-on"><h2>How do I rearrange sets on the table?</h2><p>Look for tiles the table can spare: the fourth tile of a group, or the end of a run of four or more. Add before you take. Say the table has red 3 4 5 and you hold red 6, blue 3 and black 3. Add the red 6 first, then take the red 3 to make a group of 3s. All your tiles are down, and 4 5 6 is still a legal run.</p><figure><div><i class="r">3</i><i class="r">4</i><i class="r">5</i><i class="r new">6</i></div><figcaption>1. Add the red 6</figcaption><div><i class="r">4</i><i class="r">5</i><i class="r">6</i><span></span><i class="r">3</i><i class="b new">3</i><i class="k new">3</i></div><figcaption>2. Take the red 3 for a group</figcaption></figure></section>
+<section id="which-tiles-are-best-to-hold"><h2>Which tiles are best to hold?</h2><p>The numbers 3 to 11 each fit three different runs of three. A 2 or 12 fits two, and a 1 or 13 fits only one. Treat that as a tie-breaker. In our test games, choosing to keep middle numbers made no measurable difference.</p></section>
+</main>
+<footer><p>Rummikub is a trademark of its owner. Rack Fox is not affiliated with or endorsed by the makers of Rummikub.</p></footer>
+</body>
+</html>

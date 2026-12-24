@@ -1,0 +1,735 @@
+{
+const R = Rummi, $ = s => document.querySelector(s), KEY = 'rummi-practice-1';
+const { label, cls, mini, rich, faceOf, plain, strip } = Tiles, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const CAST = [
+  { n: 'Pebble', l: 'easy' }, { n: 'Juno', l: 'medium' }, { n: 'Atlas', l: 'hard' }
+];
+const FACE = {
+  Pebble: '<circle cx="24" cy="26" r="20" fill="#7a9a5a"/><path d="M4 26a20 20 0 0 1 40 0z" fill="#59763f"/><path d="M14 12l6 7 8 0 6-7M20 19l-3 7M28 19l3 7" stroke="#415a2c" stroke-width="2" fill="none"/><ellipse cx="24" cy="33" rx="13" ry="10" fill="#c5dc9c"/><circle cx="19" cy="31" r="2.4"/><circle cx="29" cy="31" r="2.4"/><path d="M19 37q5 3 10 0" stroke="#111" stroke-width="1.8" fill="none"/>',
+  Juno: '<path d="M7 5l12 9h10L41 5l1 22L24 45 6 27z" fill="#e8762c"/><path d="M29 14L41 5l1 22-18 18z" fill="#c95d1b"/><path d="M6 27l12 1 6 9 6-9 12-1-18 18z" fill="#fff3e2"/><circle cx="17" cy="23" r="2.4"/><circle cx="31" cy="23" r="2.4"/><circle cx="24" cy="38" r="3"/>',
+  Atlas: '<path d="M7 6l9 5h16l9-5v20a17 19 0 0 1-34 0z" fill="#7b5ea7"/><path d="M41 6v20a17 19 0 0 1-17 19V11h8z" fill="#62488c"/><circle cx="16" cy="22" r="8.5" fill="#fff"/><circle cx="32" cy="22" r="8.5" fill="#fff"/><circle cx="17" cy="22" r="4"/><circle cx="31" cy="22" r="4"/><path d="M20 28h8l-4 7z" fill="#ffc23f"/>'
+};
+// guide: draw the plan on the table. away: the player went their own way this turn.
+let guide = false, away = false, manual = [], placed = new Set();
+let rackTurn = '', dropAt = null, freshAt = null;
+let sure = 0, sureOff = 0; const unsure = () => { sure = 0; clearTimeout(sureOff); };
+let tour = null, toured = true;                    // the tutorial, and whether it was finished or skipped
+let seenStep = '', drag = null, skip = false;
+let G, cfg = { n: 2, l: 'mixed', t: 90 }, mode = 'full', sel = new Set(), list = [], pick = 0, hint = 0, job = 0, started = false, moved = new Set(), sortBy = 'color';
+
+/* ---------- icons: [name, drawing]. The name is the tooltip and what screen readers say ---------- */
+const ICON = {
+  reset: ['Reset turn', '<path d="M4 12a8 8 0 1 0 2.600-5.900L4 8.500M4 3.500v5h5"/>', 'Reset'],
+  number: ['Set by number', '<path d="M9.500 4l-2 16M16.500 4l-2 16M4.500 9h16M3.500 15h16"/>', 'By number'],
+  color: ['Set by colour', '<path d="M12 3a9 9 0 0 0 0 18c1.500 0 2.100-1 1.700-2.200-.5-1.500.4-2.800 2-2.800H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10z"/><g fill="currentColor"><circle cx="7.500" cy="12" r=".7"/><circle cx="10" cy="7.800" r=".7"/><circle cx="14.800" cy="8" r=".7"/></g>', 'By colour'],
+  coach: ['Coach: tap for hint, guide or off. Slide up for the plans', '<path d="M9 17.500c0-2-3.500-3.500-3.500-8a6.500 6.500 0 0 1 13 0c0 4.500-3.500 6-3.500 8zM9.500 21h5"/>'],
+  off: ['Coach off', '<path d="M9 17.500c0-2-3.500-3.500-3.500-8a6.500 6.500 0 0 1 13 0c0 4.500-3.500 6-3.500 8zM9.500 21h5"/>', 'Coach'],
+  back: ['Guide is waiting. Tap to bring it back', '<path d="M9 17.500c0-2-3.500-3.500-3.500-8a6.500 6.500 0 0 1 13 0c0 4.500-3.500 6-3.500 8zM9.500 21h5"/>', 'Guide'],
+  hint: ['Hint on', '<path d="M9 17.500c0-2-3.500-3.500-3.500-8a6.500 6.500 0 0 1 13 0c0 4.500-3.500 6-3.500 8zM9.500 21h5"/>', 'Hint'],
+  guide: ['Guide on', '<path d="M9 17.500c0-2-3.500-3.500-3.500-8a6.500 6.500 0 0 1 13 0c0 4.500-3.500 6-3.500 8zM9.500 21h5" fill="currentColor"/><path d="M12 .8v.4M3.500 3.500l.5.5M20.500 3.500l-.5.5M1.500 10h.5M22.500 10h-.5"/>', 'Guide'],
+  pause: ['Pause (P)', '<path d="M8 5v14M16 5v14"/>'],
+  resume: ['Resume (P)', '<path d="M7 4l12 8-12 8z" fill="currentColor"/>'],
+  lock: ['Has not opened yet', '<rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'],
+  tips: ['Tips', '<circle cx="12" cy="12" r="9"/><path d="M9.300 9.600a2.700 2.700 0 1 1 4 2.300c-.9.5-1.300 1-1.300 1.900M12 16.900v.1"/>', 'Tips'],
+  solve: ['Solve a real table', '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 12.500l3 3 5-6.500"/>', 'Solve'],
+  fresh: ['New game', '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M12 8v8M8 12h8"/>', 'New<i> game</i>']
+};
+const icon = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[k][1]}</svg>`;
+function face(q, k) { const b = $(q); if (b.dataset.icon === k) return; b.dataset.icon = k; b.innerHTML = icon(k) + (ICON[k][2] ? `<span class="lb">${ICON[k][2]}</span>` : ''); b.title = ICON[k][0]; b.setAttribute('aria-label', ICON[k][0].replace(' (P)', '')); }
+for (const [q, k] of [['#reset', 'reset'], ['#tips', 'tips'], ['#new', 'fresh'], ['#solver', 'solve']]) face(q, k);
+$('#legend').innerHTML = ['reset', 'number', 'color', 'coach', 'pause', 'lock', 'tips', 'solve', 'fresh'].map(k => `<li class="k-${k}">${icon(k)}${ICON[k][0].replace(' (P)', '')}</li>`).join('');
+
+/* ---------- drawing ---------- */
+const mmss = s => s >= 60 ? `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}` : `0:${String(Math.max(0, s)).padStart(2, '0')}`;
+const best = () => list.find(p => p.best);
+const small = () => innerWidth <= 940;
+// On phones there is no side panel, so "guide" without the drawing on the table is simply off
+const help = () => small() && mode === 'full' && !guide ? 'off' : mode;
+const plan = () => guide && !away && mode === 'full' && myTurn() ? list[pick] : null;
+const current = () => { const p = plan(); if (!p) return null; const i = progress(p).indexOf(false); return i < 0 ? null : { ...p.steps[i], i, of: p.steps.length, plan: p }; };
+const ghost = id => `<span class="tile g ${cls(id)}" data-g="${id}">${faceOf(id)}</span>`;
+const me = () => G.ps[0], myTurn = () => G.turn === 0 && !G.over;
+const tileBtn = (id, more = '', step) => `<button class="tile ${cls(id)}${sel.has(id) ? ' sel' : ''} ${more}" data-id="${id}" aria-pressed="${sel.has(id)}" aria-label="${R.name(id)}${step ? ', step ' + step : ''}">${faceOf(id)}${step ? `<em>${step}</em>` : ''}</button>`;
+
+/* The table, with the current step drawn into it: glowing tiles to take, ghost tiles where they go */
+function tableHTML(cur, turn, base) {
+  const need = new Set(cur ? cur.tiles : []), lend = hint > 1 && mode === 'hint' && best() ? new Set(best().steps.flatMap(s => [...(s.home || []), ...s.from.flatMap(f => f.tiles), ...(s.type === 'add' ? s.tiles.filter(t => !s.mine.includes(t)) : [])])) : new Set();
+  const grown = growing(cur), items = G.table.map((s, i) => ({ tiles: i === grown ? cur.tiles : s, i }));
+  if (cur && grown < 0) items.push({ tiles: cur.tiles, ghost: true });
+  if (turn) items.push({ tiles: [], fresh: true });
+  const box = place(items);
+  return `<div class="field" style="height:${box.height}px">` + items.map((it, n) => {
+    const at = `style="left:${it.px}px;top:${it.py}px${it.wrap ? ';width:100%;flex-wrap:wrap' : ''}"`;
+    if (it.fresh) return `<button class="fresh${sel.size ? ' on' : ''}" ${at} data-put="new"${sel.size ? '' : ' disabled'}>New set</button>`;
+    if (it.ghost) return `<button class="set gset" ${at} data-do="step" aria-label="Do step ${cur.i + 1}. ${plain(cur.text)}"><b class="tag"><u>${cur.i + 1}</u>${cur.shape === 'run' ? 'Run' : 'Group'}</b>${cur.tiles.map(ghost).join('')}</button>`;
+    const i = it.i, s = G.table[i], L = R.layout(s), hit = s.filter(t => need.has(t)), rest = s.filter(t => !need.has(t)), grow = i === grown;
+    const inner = grow ? cur.tiles.map(t => s.includes(t) ? tileBtn(t) : `<button class="tile g ${cls(t)}" data-g="${t}" data-do="step" aria-label="Add ${R.name(t)} here">${faceOf(t)}</button>`).join('')
+      : L.order.map(t => tileBtn(t, (need.has(t) || tour && !tour.done && tour.step.want.includes(t) ? 'go ' : '') + (lend.has(t) ? 'hint ' : '') + (moved.has(t) || turn && base.has(t) ? 'mine' : ''))).join('');
+    let note = '';
+    if (cur && !grow && hit.length && rest.length) {
+      const later = cur.plan.steps.findIndex((x, k) => k > cur.i && x.tiles.some(t => rest.includes(t)));
+      note = R.layout(rest).ok ? '<b class="tag ok">✓ rest is legal</b>' : later >= 0 ? `<b class="tag">rest: step ${later + 1}</b>` : '';
+    }
+    const can = turn && sel.size && !s.every(t => sel.has(t));
+    return `<div class="set${L.ok || grow ? '' : ' bad'}${cur && !hit.length && L.ok ? ' dim' : ''}${grow ? ' grow' : ''}${can ? ' can' : ''}${it.right ? ' right' : ''}" ${at} data-set="${i}" data-r="${L.ok ? '' : L.reason}">${grow ? `<b class="tag"><u>${cur.i + 1}</u>${cur.type === 'add' ? 'Add' : cur.shape === 'run' ? 'Run' : 'Group'}</b>` : note}${inner}${can ? `<button class="put" data-put="${i}" aria-label="Add here">+</button>` : ''}</div>`;
+  }).join('') + '</div>';
+}
+/* The set the current step builds on: the largest one whose tiles all belong to the step.
+   That may be a set it extends, what is left of a set, or one the player has begun. */
+const growing = cur => cur ? cur.home?.length && G.table.some(s => faces(s) === faces(cur.home)) ? G.table.findIndex(s => faces(s) === faces(cur.home) && s.some(t => cur.tiles.includes(t))) : G.table.reduce((b, s, i) => s.every(t => cur.tiles.includes(t)) && (b < 0 || s.length > G.table[b].length) ? i : b, -1) : -1;
+
+/* ---------- A desk where things stay put ----------
+   Sets have fixed spots, measured in half tiles across and rows down. A set keeps the spot
+   it shares most tiles with. It moves only if it no longer fits there, and then as little as
+   possible. New sets take the first gap, leaving room for one more tile where they can. */
+const probe = () => $('#probe').offsetWidth, padding = () => $('#probe').offsetHeight;   // tile width, space between rows
+function place(items) {
+  const el = $('#table'), cs = getComputedStyle(el), wide = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const t = probe(), half = (t + 3) / 2, tall = Math.round(t * 1.32) + padding(), cols = Math.max(9, Math.floor((wide + 6) / half));
+  if (G.cols !== cols) { G.spots = []; G.cols = cols; }        // new screen shape: lay the table afresh
+  const seen = Math.max(3, Math.floor(el.clientHeight / tall)), old = (G.spots || []).slice(), full = [];
+  for (const it of items) { const n = it.fresh ? 3 : Math.max(3, it.tiles.length); it.w = n * 2 + 1; it.h = 1; if (it.w > cols) { it.h = Math.ceil(n / Math.floor((cols - 1) / 2)); it.w = cols; it.wrap = true; } }
+  const free = (x, y, w, h) => x >= 0 && y >= 0 && x + w <= cols && !full.some(f => x < f.x + f.w && f.x < x + w && y < f.y + f.h && f.y < y + h);
+  const put = (it, x, y) => { it.x = x; it.y = y; full.push(it); };
+  // who inherits which old spot: largest overlap first
+  const pairs = [];
+  items.forEach(it => old.forEach((o, k) => { const n = it.tiles.filter(a => o.tiles.includes(a)).length; if (n) pairs.push({ it, k, n: n - (it.ghost ? .5 : 0) }); }));
+  pairs.sort((a, b) => b.n - a.n);
+  const taken = new Set();
+  for (const { it, k } of pairs) if (!it.was && !taken.has(k)) { it.was = old[k]; taken.add(k); }
+  const near = (it, from) => {
+    let pick = null, cost = Infinity;
+    for (let y = 0; y < 60 && Math.abs(y - from.y) * 6 < cost || y <= from.y; y++) for (let x = 0; x + it.w <= cols; x++) {
+      const c = Math.abs(y - from.y) * 6 + Math.abs(x - from.x); if (c < cost && free(x, y, it.w, it.h)) { cost = c; pick = [x, y]; }
+    }
+    return pick;
+  };
+  const gap = it => {
+    for (const [room, rows] of [[2, seen], [0, seen], [2, 99]]) for (let y = 0; y < rows; y++) for (let x = 0; x + it.w <= cols; x++)
+      if (free(x, y, it.w, it.h) && free(x, y, Math.min(it.w + room, cols - x), it.h) && (!room || !x || free(x - room, y, room, it.h))) return [x, y];
+    return [0, full.reduce((a, f) => Math.max(a, f.y + f.h), 0)];
+  };
+  const kept = items.filter(it => it.was && !it.ghost), rest = items.filter(it => !kept.includes(it));
+  kept.sort((a, b) => (a.tiles.length > a.was.tiles.length) - (b.tiles.length > b.was.tiles.length));
+  for (const it of kept) if (free(it.was.x, it.was.y, it.w, it.h)) put(it, it.was.x, it.was.y); else put(it, ...(near(it, it.was) || gap(it)));
+  for (const it of rest) {
+    const src = it.ghost ? items.find(o => o.i >= 0 && o.x !== undefined && G.table[o.i].some(a => it.tiles.includes(a))) : null;
+    const want = it.i >= 0 && dropAt ? { x: Math.round(dropAt.x / half - it.tiles.length - .5), y: Math.max(0, Math.floor(dropAt.y / tall)) } : it.i >= 0 && freshAt && it.tiles.some(a => placed.has(a)) ? freshAt : it.ghost && it.was?.ghost ? it.was : src;
+    put(it, ...(want && near(it, want) || gap(it)));
+  }
+  dropAt = null; const f = items.find(it => it.fresh); freshAt = f ? { x: f.x, y: f.y } : null;
+  G.spots = items.filter(it => !it.fresh).map(it => ({ tiles: it.tiles.slice(), x: it.x, y: it.y, ghost: it.ghost }));
+  for (const it of items) { it.px = Math.round(it.x * half); it.py = it.y * tall + 14; it.right = it.x > cols / 2; }
+  return { height: Math.max(...items.map(it => (it.y + it.h) * tall), 0) + 14 };
+}
+
+/* Arrows from each source to its ghost tile */
+function arrows() {
+  const svg = $('#arrows'), cur = current(); if (!cur || drag?.el) { svg.innerHTML = ''; return; }
+  const box = els => { const b = els.map(e => e.getBoundingClientRect()); return { l: Math.min(...b.map(x => x.left)), r: Math.max(...b.map(x => x.right)), t: Math.min(...b.map(x => x.top)), b: Math.max(...b.map(x => x.bottom)) }; };
+  const tile = t => $(`.tile[data-id="${t}"]`), aim = t => $(`.tile[data-g="${t}"]`), out = [];
+  const add = (ids, rack) => {
+    const from = ids.map(tile).filter(Boolean), to = ids.map(aim).filter(Boolean); if (!from.length || !to.length) return;
+    const a = box(from), b = box(to), lid = $('.rackbox').getBoundingClientRect().top;
+    if (b.t > lid - 10 || !rack && a.t > lid - 10) return;      // hidden behind the rack on a phone
+    const up = a.t > b.b - 4, down = a.b < b.t + 4;
+    const top = $(`.tile[data-g="${ids[0]}"]`).closest('.set').getBoundingClientRect().top - 8, x1 = (a.l + a.r) / 2, x2 = (b.l + b.r) / 2;
+    let d;
+    if (up || down) { const y1 = rack ? Math.max(lid - 2, b.b + 28) : up ? a.t - 2 : a.b + 4, y2 = up ? b.b + 9 : top, m = (y1 + y2) / 2; d = `M${x1} ${y1}C${x1} ${m} ${x2} ${m} ${x2} ${y2}`; }
+    else { const h = Math.min(a.t, top); d = `M${x1} ${a.t - 2}C${x1} ${h - 34} ${x2} ${h - 34} ${x2} ${top}`; }
+    out.push(`<path class="${rack ? 'fr' : 'ft'}" d="${d}" marker-end="url(#${rack ? 'hr' : 'ht'})"/>`);
+  };
+  const own = new Set(me().rack);
+  cur.tiles.filter(t => own.has(t)).forEach(t => add([t], true));
+  const g = growing(cur);
+  if (cur.type !== 'add') G.table.forEach((s, i) => { if (i === g) return; const h = s.filter(t => cur.tiles.includes(t)); if (h.length) add(h, false); });
+  const head = (id, c) => `<marker id="${id}" class="${c}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z"/></marker>`;
+  svg.innerHTML = `<defs>${head('hr', 'fr')}${head('ht', 'ft')}</defs>` + out.join('');
+}
+
+/* Tiles that change zone (rack, table, an opponent's hand, the pool) cross the screen on a layer of
+   their own, because the rack and the table both cut off what leaves them. */
+const landed = new Map();                          // where dragged tiles were let go
+function fly(list) {
+  const box = $('#fly'), slow = G.turn > 0;
+  list.forEach(([e, a, b], i) => {
+    const c = document.createElement('span'), s = getComputedStyle(e), time = { duration: slow ? 420 : 240, delay: slow ? Math.min(i * 60, 240) : 0, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' };
+    c.className = e.className; c.innerHTML = e.innerHTML;
+    c.style.cssText = `position:absolute;left:${b.x}px;top:${b.y}px;width:${b.width}px;height:${b.height}px;font-size:${s.fontSize};--t:${b.width}px`;
+    box.append(c);
+    const x = a.x + a.width / 2 - b.x - b.width / 2, y = a.y + a.height / 2 - b.y - b.height / 2;
+    c.animate([{ transform: `translate(${x}px,${y}px) scale(${Math.min(1, a.width / b.width)})` }, { transform: 'none' }], time).finished?.then(() => c.remove(), () => {});
+    e.animate([{ opacity: 0 }, { opacity: 0 }], { ...time, easing: 'linear' });
+  });
+}
+function draw() {
+  $('#fly').textContent = '';
+  const inRack = new Set([...document.querySelectorAll('#rack .tile')].map(e => e.dataset.id));
+  const old = new Map(), focus = document.activeElement?.dataset?.id;
+  if (!calm) document.querySelectorAll('.tile[data-id]').forEach(e => old.set(e.dataset.id, e.getBoundingClientRect()));
+  const base = new Set(G.base.rack), st = R.check(G.base, G.table, me().rack, me().open), turn = myTurn(), cur = current(), pl = plan();
+  $('#foes').innerHTML = G.ps.slice(1).map((p, i) => `<div class="foe${G.turn === i + 1 && !G.over ? ' on' : ''}${p.rack.length <= 3 ? ' low' : ''}"><svg viewBox="0 0 48 48" aria-hidden="true">${FACE[p.name]}</svg><div><b>${p.name}</b><span>${p.rack.length}<s> ${p.rack.length === 1 ? 'tile' : 'tiles'}</s><i>, ${p.level}${p.open ? '' : ', not open'}</i>${p.open ? '' : `<u title="Not open yet">${icon('lock')}</u>`}</span></div></div>`).join('');
+  $('#table').innerHTML = (G.table.length ? '' : `<p class="empty">${me().open ? 'The table is empty.' : 'Open with sets from your rack worth 30 or more.'}</p>`)
+    + tableHTML(cur, turn, base);
+  const want = new Set(tour && !tour.done ? tour.step.want : []);
+  const hot = hint && mode === 'hint' && best() ? new Set(best().played) : new Set(), at = new Map();
+  if (pl) pl.steps.forEach((s, i) => s.mine.forEach(t => at.set(t, i + 1)));
+  const one = t => tileBtn(t, (moved.has(t) ? 'mine ' : '') + (hot.has(t) ? 'hint ' : '') + (cur?.tiles.includes(t) || want.has(t) ? 'go' : ''), at.get(t));
+  const kit = t => kits.findIndex(k => k.includes(t)), runs = [];
+  for (const t of me().rack) { const k = kit(t), last = runs[runs.length - 1]; if (last && k >= 0 && last.k === k) last.t.push(t); else runs.push({ k, t: [t] }); }
+  const rack = $('#rack'); if (rackTurn !== G.log[0]?.k + '/' + innerWidth) { rack.style.minHeight = ''; rackTurn = G.log[0]?.k + '/' + innerWidth; }
+  rack.innerHTML = runs.map(g => g.k < 0 ? g.t.map(one).join('') : `<span class="kit">${g.t.map(one).join('')}</span>`).join('');
+  rack.classList.toggle('many', G.base.rack.length > 16);
+  rack.style.minHeight = rack.offsetHeight + 'px';   // the desk must not jump when the rack loses a row
+  const end = $('#end');
+  if (!turn || !st.idle) unsure();
+  end.classList.toggle('sure', sure);
+  // the pool count shows only where it matters: on the button that draws from it
+  const n = G.pool.length, act = sure ? (n ? 'Draw anyway' : 'Pass anyway') : G.over ? 'Play again' : !turn ? 'Waiting' : !st.idle ? 'End' : n ? `Draw (${n})` : 'Pass';
+  end.textContent = act; end.setAttribute('aria-label', act === 'End' ? 'End turn' : act.startsWith('Draw (') ? `Draw a tile, ${n} left` : act);
+  end.classList.toggle('pulse', !!(turn && st.ok && (!pl || !cur)) || !!(turn && st.idle && help() === 'full' && !best()));
+  end.disabled = !G.over && (!turn || !(st.ok || st.idle));
+  $('#msg').textContent = G.over || (sure ? help() !== 'off' && best() ? `You can play ${R.plural(best().played.length, 'tile')}. Tap again to draw.` : 'Tap again to draw.' : G.paused ? `Paused.${turn ? ' Tiles still move.' : ''}` : !turn ? `${G.ps[G.turn].name} is thinking.` : cur ? `Step ${cur.i + 1} of ${cur.of}: ${cur.type === 'add' ? 'fill the gap' : 'lay the set'}` : st.ok ? `${R.plural(st.played.length, 'tile')} down, all legal` : st.idle ? (help() === 'full' && !best() ? `Best move: ${G.pool.length ? 'draw' : 'pass'}` : 'Your turn: tap or drag') : st.reason);
+  $('#reset').disabled = !turn || st.idle;
+  face('#sort', sortBy === 'color' ? 'number' : 'color');   // shows what a press does
+  $('.rackbox').classList.toggle('paused', G.paused); $('#clock').disabled = !!G.over; $('#clock').setAttribute('aria-label', G.paused ? 'Resume the clock' : 'Pause the clock');
+  // measure before any scrolling, so only tiles that really changed place slide
+  const slides = [], flights = [];
+  if (!calm && old.size) for (const e of document.querySelectorAll('.tile[data-id]')) {
+    const t = e.dataset.id, was = old.get(t), here = !!e.closest('#rack'), b = e.getBoundingClientRect();
+    const a = landed.get(t) || was || (moved.has(+t) ? $(here ? '#end' : '.foe.on')?.getBoundingClientRect() : null);
+    if (!a || Math.abs(a.x - b.x) + Math.abs(a.y - b.y) <= 2) continue;
+    if (landed.has(t) || !was || inRack.has(t) !== here) flights.push([e, a, b]); else slides.push([e, a.x - b.x, a.y - b.y]);
+  }
+  landed.clear();
+  const aim = document.querySelector('.gset,.grow'), id = cur ? cur.i + '/' + pick + '/' + G.pool.length + G.ps.map(p => p.rack.length) : '';
+  if (aim && id !== seenStep && started) aim.scrollIntoView({ block: 'nearest' });
+  seenStep = id; arrows();
+  let ani; for (const [e, x, y] of slides) ani = e.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: getComputedStyle(e).transform }], { duration: 220, easing: 'ease-out' });
+  fly(flights); ani?.finished?.then(arrows, () => {});
+  if (focus) $(`.tile[data-id="${focus}"]`)?.focus({ preventScroll: true });
+  coachButton(); pace(); clock(); coach(); save(); if (tour) tourCheck();
+}
+
+function clock() {
+  const c = $('#clock'); c.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${G.paused ? 'M5 2l13 8-13 8z' : 'M4 2h4v16H4zM12 2h4v16h-4z'}"/></svg>` + (cfg.t ? mmss(Math.ceil(G.left)) : '∞');
+  c.classList.toggle('low', !!cfg.t && G.left <= 10);
+  const u = $('#pace u'); if (u) u.style.width = (1 - G.left / cfg.t) * 100 + '%';
+  $('#pace').classList.toggle('low', !!cfg.t && G.left <= 10);
+}
+function pace() {
+  const el = $('#pace'), p = plan(); el.hidden = !cfg.t; if (!cfg.t) return;
+  const d = p ? progress(p) : [];
+  el.innerHTML = (p ? `<span style="width:${5 / cfg.t * 100}%"></span>` + p.steps.map((s, i) => `<span class="${d[i] ? 'done' : i === d.indexOf(false) ? 'now' : ''}" style="width:${s.secs / cfg.t * 100}%"></span>`).join('') : '') + '<u></u>';
+}
+
+/* ---------- coach ---------- */
+const faces = s => s.map(R.kind).sort().join();
+function progress(p) {                            // steps already visible on the table
+  let have = G.table.map(faces);
+  if (have.slice().sort().join('|') === p.sets.map(faces).sort().join('|')) return p.steps.map(() => true);
+  // table sets still exactly as they were are nobody's progress, even if a twin of them is planned
+  const old = new Set(G.base.table.map(s => [...s].sort().join()));
+  have = G.table.filter(s => !old.has([...s].sort().join())).map(faces);
+  // one set can grow over several steps: find how far each has come
+  const far = {};
+  p.steps.forEach((s, i) => { if (s.site in far) return; far[s.site] = -1;
+    for (let k = p.steps.length - 1; k >= i; k--) { const q = p.steps.slice(0, k + 1).filter(x => x.site === s.site).pop(); const at = q.then.map(faces).map(f => have.indexOf(f)).filter(x => x >= 0)[0]; if (at !== undefined) { have.splice(at, 1); far[s.site] = k; break; } } });
+  return p.steps.map((s, i) => i <= far[s.site]).map((d, i, all) => d && !(i === all.length - 1 && all.every(Boolean)));   // all ticked but not the final table: redo the last
+}
+// The plan recommended when the player started moving. The turn is judged against that one.
+const idle = () => R.check(G.base, G.table, me().rack, me().open).idle;
+const goal = () => list[G.aim] || (best() ? list.find(p => !p.spends) : null);
+/* Strongest plan that still fits the clock. After the first move it stays on the plan recommended
+   then (G.aim), and leaves it only while that plan cannot be finished in time and another can. */
+function advice() {
+  const fits = p => { const d = progress(p); return !cfg.t || d.every(Boolean) || (G.left < cfg.t - 5 ? 0 : 5) + p.steps.reduce((a, s, k) => a + (d[k] ? 0 : s.secs), 0) <= G.left; };
+  const kept = list[G.aim] && !idle();
+  if (kept && fits(list[G.aim])) return G.aim;
+  let top = -1; list.forEach((p, i) => { if (!p.spends && fits(p)) top = i; });
+  return top < 0 && kept ? G.aim : top;
+}
+let lastAdvice = -2;
+/* Draws worth hoping for: every unseen tile is tried on the table as it will be after this plan */
+let waitKey = '', waitVal = '';
+const waiting = p => {
+  const table = p ? p.sets : G.base.table, keep = p ? p.left : G.base.rack, open = me().open || !!p, key = JSON.stringify([table, keep, open]);
+  if (key === waitKey) return waitVal; waitKey = key;
+  const miss = m => `<span class="miss">${mini(m.id)}<small>${m.left} left</small></span>`, D = R.draws(table, keep, open);
+  if (!open && D.length) return waitVal = `<h3>Any of these opens</h3><div class="waits"><div>${D.slice(0, 8).map(miss).join('')}</div></div>`;
+  if (!D.length && !open) {
+    const w = R.waits(G.base.table, G.base.rack, keep).slice(0, 3);
+    return waitVal = w.length ? `<h3>Waiting for</h3><div class="waits">${w.map(x => `<div>${x.ids.map(mini).join('')}<b>+</b>${x.miss.map(miss).join('')}</div>`).join('')}</div>` : '';
+  }
+  const by = new Map(); for (const d of D) { const f = d.frees.join(); by.has(f) ? by.get(f).d.push(d) : by.set(f, { frees: d.frees, d: [d] }); }
+  return waitVal = by.size ? `<h3>Waiting for</h3><div class="waits">${[...by.values()].slice(0, 4).map(g => `<div>${g.d.slice(0, 3).map(miss).join('')}<b>frees</b>${g.frees.map(mini).join('')}</div>`).join('')}</div>` : '';
+};
+/* What to hold: the joker first, then each kept tile by how many sets it can still join */
+function holding(keep, p) {
+  const J = keep.filter(R.isJ), spent = p ? p.played.filter(R.isJ) : [];
+  const joker = J.length ? `<div class="jk">${J.map(mini).join('')}<span><b>Save it</b> for your winning move</span></div>`
+    : spent.length ? `<div class="jk">${spent.map(mini).join('')}<span><b>${p.spends ? 'Better saved' : 'Spend it'}</b> ${p.spends ? 'for your winning move' : p.wins ? 'to win now' : !me().open ? 'to reach 30 points' : 'an opponent is nearly out'}</span></div>` : '';
+  const T = keep.filter(t => !R.isJ(t)).map(t => ({ t, w: R.ways(G.base.table, G.base.rack, t) })).sort((a, b) => b.w - a.w || R.num(a.t) - R.num(b.t));
+  if (!T.length && !joker) return '';
+  return `<h3>What to hold</h3>${joker}${T.length ? `<div class="ways">${T.map(({ t, w }) => `<span aria-label="${R.name(t)}: ${w} ways">${mini(t)}<i style="height:${w * 6 + 2}px"></i><small>${w}</small></span>`).join('')}</div><p class="cap">Sets each tile can still join. Taller is more useful. 0 needs help from the table.</p>` : ''}`;
+}
+function coach() {
+  document.querySelectorAll('#mode button').forEach(b => { b.classList.toggle('on', b.dataset.m === help()); b.setAttribute('aria-pressed', b.dataset.m === help()); });
+  const box = $('#coach');
+  document.body.classList.toggle('over', !!G.over); $('.chead h2').textContent = G.over ? 'Result' : 'Coach';
+  if (G.over) { box.innerHTML = G.won === undefined ? `<p>${G.over}</p>${G.score}` : result(); return; }
+  if (help() === 'off') { box.innerHTML = '<p>Coach is off. Choose Guide or Hint above for help.</p>'; return; }
+  if (!myTurn()) { box.innerHTML = `<p>${G.ps[G.turn].name} is playing.</p>`; return; }
+  const top = best();
+  if (mode === 'hint') {
+    box.innerHTML = `<div class="big"><b>${top ? top.played.length : 0}</b><span>${top ? (top.played.length > 1 ? 'tiles can go' : 'tile can go') : 'Draw a tile'}</span></div><div class="act">${top && hint < 2 ? `<button class="main" data-do="tiles">${hint ? 'Show where they fit' : 'Show my tiles'}</button>` : ''}<button data-do="full">Guide me</button></div>`;
+    return;
+  }
+  const adv = lastAdvice = advice(), p = list[pick], max = Math.max(cfg.t || 0, ...list.map(o => o.secs));
+  const opts = list.map((o, i) => `<button class="opt${o === p ? ' on' : ''}" data-plan="${i}" aria-pressed="${o === p}"><b>${o.spends ? 'Use the joker' : o.title}${i === adv ? '<mark>Best now</mark>' : o.spends ? '<mark class="no">Better saved</mark>' : ''}</b><em>${o.played.length}</em><span class="t">${R.sortTiles(o.played).map(mini).join('')}</span><span class="bar2"><i style="width:${o.secs / max * 100}%"></i><small>${o.secs} s</small></span></button>`).join('');
+  let head = '';
+  if (!top) {
+    if (!me().open) { const o = R.openingSets(G.base.rack); head = `<div class="big"><b>${o.sum}</b><span>of 30 points to open</span></div><div class="meter"><i style="width:${Math.min(100, o.sum / .3)}%"></i></div>${o.sets.length ? `<p>${o.sets.flat().map(mini).join('')}</p>` : ''}`; }
+    head += '<div class="drawit"><span class="tile g">?</span><b>Draw a tile</b></div>';
+  }
+  let left = cfg.t - 5, el = 5; const done = p ? progress(p) : [], now = done.indexOf(false);
+  const on = !!plan();
+  const steps = p ? `<ol class="steps">${p.steps.map((s, i) => { left -= s.secs; el += s.secs; return strip(s, i, done[i] ? 'done' : i === now ? 'now' : '', done[i] ? '' : cfg.t ? (left < 0 ? 'late' : mmss(left)) : el + ' s'); }).join('')}</ol><div class="act">${on && small() ? '' : `<button class="${on ? '' : 'main'}" data-do="guide" aria-pressed="${on}">${on ? 'Hide from table' : 'Show on table'}</button>`}<button data-do="step"${now < 0 ? ' disabled' : ''}>Do a step</button><button data-do="all"${now < 0 ? ' disabled' : ''}>Do all</button></div>` : '';
+  const keep = p ? p.left : G.base.rack;
+  box.innerHTML = head + `<div class="opts">${opts}</div>` + steps + (p && p.wins ? '<div class="big"><b>0</b><span>left: you win</span></div>' : waiting(p) + holding(keep, p));
+}
+
+/* The history: who, what they did, the tiles. Open a row for the steps. */
+function log(text, detail, more = {}) { G.log.unshift({ text, detail: detail || '', k: (G.log[0]?.k || 0) + 1, ...more }); G.log.length = Math.min(G.log.length, 40); drawLog(); }
+const PERSON = '<circle cx="24" cy="24" r="20" fill="#ffd23f"/><circle cx="24" cy="19" r="7" fill="#7a5200"/><path d="M10 38a14 12 0 0 1 28 0 20 20 0 0 1-28 0z" fill="#7a5200"/>';
+function drawLog() {
+  const open = new Set([...document.querySelectorAll('#log details[open]')].map(d => d.dataset.k));
+  const face = l => { const who = l.who || Object.keys(FACE).find(n => l.text.startsWith(n)) || 'You'; return `<svg viewBox="0 0 48 48" aria-hidden="true">${FACE[who] || PERSON}</svg>`; };
+  const row = l => `${face(l)}<div><b>${rich(l.text)}</b>${l.note ? `<small class="${l.good ? 'good' : ''}">${l.note}</small>` : ''}${l.tiles ? `<span>${l.tiles.map(mini).join('')}</span>` : ''}</div>`;
+  $('#log').innerHTML = G.log.map(l => `<li class="${l.tiles ? 'played' : ''}${l.end ? ' end' : ''}">${l.detail ? `<details data-k="${l.k}"${open.has(String(l.k)) ? ' open' : ''}><summary>${row(l)}</summary><div class="more">${rich(l.detail)}</div></details>` : `<div class="line">${row(l)}</div>`}</li>`).join('') || '<li class="none">No turns yet.</li>';
+  const l = G.log[0]; $('#latest').innerHTML = l ? face(l) + `<span>${rich(l.text)}</span>` : '<span>No turns yet</span>';
+}
+const story = p => `<ol class="steps">${p.steps.map((s, i) => strip(s, i)).join('')}</ol>`;
+
+/* ---------- moves by the player ---------- */
+const snap = () => ({ table: G.table.map(s => s.slice()), rack: me().rack.slice(), spots: G.spots });
+const put = s => { G.table = s.table.map(x => x.slice()); me().rack = restore(s.rack); if (s.spots) G.spots = s.spots; };
+// Rack order is decided once (new turn, drawn tile, button press) and then kept, so
+// playing or taking back a tile never reshuffles the others. kits = complete sets shown on a tray.
+let kits = [];
+const restore = r => { const at = t => { const i = manual.indexOf(t); return i < 0 ? 999 : i; }; return [...r].sort((a, b) => at(a) - at(b)); };
+function arrange(r) {
+  if (!sortBy) { kits = []; return restore(r); }
+  const a = R.rackSets(r, sortBy), out = [...a.sets.flat(), ...a.rest];
+  kits = a.sets; manual = [...out, ...(G ? G.base?.rack || [] : []).filter(t => !out.includes(t))];
+  return out;
+}
+function move(ids, to) {
+  if (!myTurn() || !ids.length) return;
+  const own = new Set(G.base.rack);
+  if (to === 'rack') ids = ids.filter(t => own.has(t) && !me().rack.includes(t));
+  if (!ids.length) { sel.clear(); return draw(); }
+  if (idle()) G.aim = advice();
+  const cur = current(); if (cur && !ids.every(t => cur.tiles.includes(t))) away = true;
+  ids.forEach(t => placed.add(t));
+  const m = new Set(ids);
+  G.table = G.table.map((s, i) => { s = s.filter(t => !m.has(t)); return i === to ? R.layout([...s, ...ids]).order : R.layout(s).order; });
+  me().rack = me().rack.filter(t => !m.has(t));
+  if (to === 'new') G.table.push(R.layout(ids).order);
+  if (to === 'rack') me().rack = restore([...me().rack, ...ids]);
+  G.table = G.table.filter(s => s.length); sel.clear(); draw();
+}
+function follow(all) {
+  const p = list[pick]; if (!p) return;
+  if (idle()) G.aim = advice();
+  const d = progress(p), k = all ? p.steps.length : d.indexOf(false) + 1;
+  put(R.applySteps(G.base.table, G.base.rack, p.steps, k));
+  sel.clear(); draw();
+}
+/* Put rack tiles where the player drops them */
+function reorder(ids, x, y) {
+  const rest = me().rack.filter(t => !ids.includes(t)), next = [...document.querySelectorAll('#rack .tile')].find(e => { const b = e.getBoundingClientRect(); return !ids.includes(+e.dataset.id) && (y < b.top || y < b.bottom + 4 && x < b.left + b.width / 2); });
+  const i = next ? rest.indexOf(+next.dataset.id) : rest.length;
+  const now = [...rest.slice(0, i), ...ids, ...rest.slice(i)];
+  manual = [...now, ...G.base.rack.filter(t => !now.includes(t))]; sortBy = ''; kits = []; me().rack = now; sel.clear(); draw();
+}
+
+/* ---------- turn flow ---------- */
+let noticeOff = 0;
+function notice(html) { const n = $('#notice'); n.innerHTML = html; n.classList.add('show'); clearTimeout(noticeOff); noticeOff = setTimeout(() => n.classList.remove('show'), 7000); }
+let waitingFor = null;                             // an opponent's next action, held while paused
+const later = (f, ms) => { const j = job; setTimeout(() => { if (j !== job) return; if (G.paused) waitingFor = f; else f(); }, ms); };
+function setPause(on) {
+  if (G.over || G.paused === on) return;
+  G.paused = on; if (!on) started = true;
+  const f = waitingFor; if (!on) waitingFor = null;
+  draw(); if (!on && f) f();
+}
+const danger = i => G.ps.some((p, k) => k !== i && p.rack.length <= 3);
+function begin(resume) {
+  sel.clear(); hint = small() && mode === 'hint' ? 1 : 0; away = false; placed = new Set();
+  if (!resume) { G.left = cfg.t; }
+  if (G.turn === 0) {
+    if (!resume) G.base = snap(); else me().rack = arrange(me().rack);
+    list = R.plans(G.base.table, G.base.rack, me().open, danger(0));
+    if (!resume || G.aim === undefined) { G.aim = -1; G.aim = advice(); }
+    pick = best() ? Math.max(0, advice()) : -1;
+    draw();
+    if (!resume && !calm && G.log.length) $('#rack').animate([{ boxShadow: '0 0 0 3px #ffd23f' }, { boxShadow: '0 0 0 3px #ffd23f00' }], { duration: 900, easing: 'ease-out' });
+  } else { G.base = { table: G.table.map(s => s.slice()), rack: me().rack.slice() }; draw(); later(npc, 900); }
+}
+function next() {
+  if (!G.ps[G.turn].rack.length) return finish(G.turn);
+  if (G.pass >= G.ps.length) return finish(-1);
+  G.turn = (G.turn + 1) % G.ps.length; begin();
+}
+function take(p) {
+  if (!G.pool.length) { G.pass++; return null; }
+  G.pass = 0; const t = G.pool.pop(); p.rack.push(t); return t;
+}
+function endTurn(timeout) {
+  G.paused = false;                                // ending the turn starts play again
+  let st = R.check(G.base, G.table, me().rack, me().open); const top = best(), ideal = goal(), n = ideal ? ideal.played.length : 0, more = top ? top.played.length : 0;
+  moved = new Set();
+  const compare = k => !n ? (k ? 'The coach would have saved the joker.' : 'Drawing was right.') : k >= more ? '✓ Best play' : k >= n ? `✓ Best in the time. ${more} possible with more` : `Best play: ${R.plural(n, 'tile')}`;
+  if (st.ok) {
+    me().rack = arrange(me().rack); me().open = true; G.pass = 0; G.stat.got += st.played.length; G.stat.max += Math.max(n, st.played.length);
+    if (timeout) notice(`<b>Time’s up.</b> Your ${R.plural(st.played.length, 'tile')} stay on the table.`);
+    log(`${timeout ? 'Time is up. ' : ''}You played ${R.plural(st.played.length, 'tile')}`, st.played.length < n ? story(ideal) : st.played.length < more ? story(top) : '', { who: 'You', tiles: R.sortTiles(st.played), note: compare(st.played.length), good: n && st.played.length >= n });
+  } else {
+    const back = !st.idle; put(G.base); const t = take(me());
+    if (timeout) notice(`<b>Time’s up.</b> ${back ? 'The table was reset. ' : ''}${t === null ? 'You passed.' : `You drew ${mini(t)}`}`); G.stat.max += n;
+    if (t !== null) { me().rack = arrange(me().rack); moved.add(t); }
+    log(`${timeout ? 'Time is up. ' : ''}You ${t === null ? 'passed' : `drew ${R.tok([t])}`}`, n ? story(ideal) : '', { who: 'You', note: compare(0), good: !n });
+  }
+  next();
+}
+const tokens = ids => R.tok(R.sortTiles(ids));
+function npc() {
+  const i = G.turn, p = G.ps[i], plan = R.npcPlan(p.level, G.table, p.rack, p.open, danger(i));
+  if (!plan) {
+    const t = take(p);
+    log(`${p.name} ${t === null ? 'passed' : 'drew a tile'}`, '', { who: p.name, note: p.open ? '' : 'Not open yet' });
+    return later(next, 700);
+  }
+  const base = { t: G.table, r: p.rack }; let k = 0; moved = new Set();
+  const step = () => {
+    k++; const r = R.applySteps(base.t, base.r, plan.steps, k);
+    G.table = r.table; G.base.table = r.table; plan.steps[k - 1].move.forEach(t => moved.add(t)); draw();
+    if (k < plan.steps.length) return later(step, 850);
+    p.rack = r.rack; p.open = true; G.pass = 0;
+    log(`${p.name} played ${R.plural(plan.played.length, 'tile')}`, story(plan), { who: p.name, tiles: R.sortTiles(plan.played) });
+    later(next, 900);
+  };
+  // the rack is charged only when the whole plan is down, so a reload mid-play is caught by save()
+  step();
+}
+/* The result: winner first, points, what was left on each rack, and how your turns compared with the coach */
+function result(big) {
+  const pts = G.ps.map(p => p.rack.reduce((a, t) => a + R.points(t), 0)), w = G.won, total = pts.reduce((a, x) => a + x, 0) - pts[w] * G.ps.length;
+  const face = i => `<svg viewBox="0 0 48 48" aria-hidden="true">${FACE[G.ps[i].name] || PERSON}</svg>`, pc = G.stat.max ? Math.min(100, Math.round(G.stat.got / G.stat.max * 100)) : 100;
+  const order = G.ps.map((_, i) => i).sort((a, b) => (b === w) - (a === w) || pts[a] - pts[b]);
+  return `<div class="won">${big ? face(w) : ''}<h2${big ? ' id="res-t"' : ''}>${G.over.replace(/\.$/, '')}</h2></div><ul class="ranks">${order.map(i => `<li class="${i === w ? 'first' : ''}">${face(i)}<div><b>${i ? G.ps[i].name : 'You'}</b><span>${G.ps[i].rack.length ? R.sortTiles(G.ps[i].rack).map(mini).join('') : 'Empty rack'}</span></div><strong>${i === w ? '+' + total : pts[w] - pts[i]}</strong></li>`).join('')}</ul>`
+    + `<p class="versus">You played <b>${pc}%</b> of the tiles the coach would have</p><div class="meter"><i style="width:${pc}%"></i></div>`;
+}
+function finish(w) {
+  const pts = G.ps.map(p => p.rack.reduce((a, t) => a + R.points(t), 0));
+  if (w < 0) w = pts.indexOf(Math.min(...pts));
+  G.over = `${w ? G.ps[w].name + ' wins' : 'You win'}${G.ps[w].rack.length ? ' with the lowest rack' : ''}.`;
+  G.won = w; log(G.over, '', { who: G.ps[w].name, end: true }); draw(); panel('');
+  const d = $('#result'); d.innerHTML = `${w || calm ? '' : `<div class="rain" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i class="tile ${cls(i * 29 % 104)}" style="left:${i * 7 + 1}%;animation-delay:${i * 5 % 14 * 70}ms">${label(i * 29 % 104)}</i>`).join('')}</div>`}${result(true)}<div class="row"><button data-do="look">See the table</button><button data-do="again" class="main">Play again</button></div>`;
+  setTimeout(() => { if (G.over && !d.open && !$('#setup').open) d.showModal(); }, calm ? 0 : 500);
+}
+
+/* ---------- start, save, resume ---------- */
+const castOf = (n, l) => n === 1 ? [CAST[l === 'mixed' ? 1 : ['easy', 'medium', 'hard'].indexOf(l)]] : n === 2 ? [CAST[1], CAST[2]] : CAST;
+function deal() {
+  panel(''); if ($('#result').open) $('#result').close();
+  job++; waitingFor = null; started = false; moved = new Set(); clean();
+  const d = R.deck(), cast = castOf(cfg.n, cfg.l);
+  const ps = [{ name: 'You' }, ...cast.map(c => ({ name: c.n, level: cfg.l === 'mixed' ? c.l : cfg.l }))];
+  ps.forEach(p => { p.rack = d.splice(0, 14); p.open = false; });
+  sortBy ||= 'color'; ps[0].rack = arrange(ps[0].rack);
+  G = { ps, table: [], pool: d, turn: 0, pass: 0, log: [], left: cfg.t, over: '', score: '', paused: false, stat: { got: 0, max: 0 } };
+  drawLog(); routine(); begin();
+  if (!calm) document.querySelectorAll('#rack .tile').forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 200, delay: i * 25, easing: 'ease-out', fill: 'backwards' }));
+}
+let kept = null;
+function save() {
+  if (tour) return;                                // the tutorial's table is never stored
+  // opponents' half-finished plays are never stored: keep the last state with all 106 tiles
+  const count = G.pool.length + G.table.flat().length + G.ps.reduce((a, p) => a + p.rack.length, 0);
+  if (count === 106) { kept = JSON.parse(JSON.stringify({ G, cfg, mode, sortBy, guide, manual, toured })); try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch {} }
+}
+function start(data) {
+  let s = data && data.G ? data : null;
+  if (!s) try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
+  if (!s || !s.G) { toured = false; deal(); return startTour(); }
+  ({ G, cfg, mode, sortBy, guide = false, manual = [], toured = true } = s); drawLog(); routine();
+  if (G.over) return draw();
+  begin(G.turn === 0); if (!toured) startTour();
+}
+/* ---------- tutorial: the real table and the real buttons, with prepared tiles ---------- */
+const TOUR = () => {
+  const r = n => T('r', n), b = n => T('b', n), o = n => T('o', n), k = n => T('k', n), tens = [r(10), b(10), k(10)], run = [b(5), b(6), b(7)];
+  const has = ids => G.table.some(s => ids.every(t => s.includes(t))), clean = () => G.table.every(s => R.layout(s).ok);
+  return [
+    { t: 'Make a group', say: 'Be first to empty your rack. Tap the three 10s, then tap <b>New set</b>.', ok: 'Same number, different colours: that is a group.', rack: [...tens, ...run, r(2)], table: [], want: tens, when: () => has(tens) && clean() },
+    { t: 'Open with 30', say: 'Your first play must add up to 30. 10 + 10 + 10 does it. Press <b>End</b>.', ok: 'You are open. From now on, sets of any value count.', want: [], end: true, keep: true },
+    { t: 'Make a run', say: 'Now drag: put blue 5 on <b>New set</b>, then drop 6 and 7 on it.', ok: 'Same colour, in a row: that is a run.', rack: [...run, r(2), k(12)], table: [tens], want: run, open: true, when: () => has(run) && clean() },
+    { t: 'Add to the table', say: 'Sets on the table belong to everyone. Add your blue 8 to the run.', ok: 'One tile gone, without a set of your own.', rack: [b(8), r(2), k(12)], table: [tens, run], want: [b(8)], open: true, when: () => has([...run, b(8)]) && clean() },
+    { t: 'Borrow a tile', say: 'Four 9s can spare one. Tap orange 7, 8 and the orange 9, then <b>New set</b>.', ok: 'You may move any table tile, as long as every set ends up legal.', rack: [o(7), o(8), r(2), k(12)], table: [[r(9), b(9), o(9), k(9)], tens], want: [o(7), o(8), o(9)], open: true, when: () => has([o(7), o(8), o(9)]) && clean() },
+    { t: 'Nothing fits?', say: 'Then press <b>Draw</b>. You get one tile and your turn ends.', ok: 'That is a normal turn. About half of all turns are draws.', rack: [r(2), b(4), k(12)], table: [[r(9), b(9), k(9)], tens], want: [], open: true, end: true },
+    small() ? { t: 'Ask the coach', say: 'Tap the <b>light bulb</b>. One tap marks tiles, a second draws arrows.', ok: 'Slide up on the bulb to see every plan. Now play for real.', coach: true }
+      : { t: 'Ask the coach', say: 'In the Coach panel, press <b>Show on table</b>.', ok: 'Follow the arrows, or play your own way. Now play for real.', coach: true }
+  ].map(s => s.coach ? { ...s, rack: [r(7), o(3), k(12)], table: [[r(4), r(5), r(6)], tens], want: [], open: true, when: () => small() ? aid() !== 'off' : !!plan() } : s);
+};
+function startTour() {
+  if (!kept || tour) return;
+  panel(''); if ($('#setup').open) $('#setup').close(); scrollTo(0, 0);
+  const back = JSON.parse(JSON.stringify(kept)); if (G.turn === 0) back.G.left = G.left;   // the real game waits exactly as it is
+  $('#notice').classList.remove('show');
+  tour = { back, steps: TOUR(), i: -1 }; cfg = { n: 1, l: 'easy', t: 0 }; mode = 'off'; guide = false; sortBy = 'color';
+  document.body.classList.add('touring'); tourNext();
+}
+const clean = () => { rackTurn = ''; $('#rack').innerHTML = $('#table').innerHTML = ''; };   // a new scene appears at once, nothing slides over from the last
+function endTour() {
+  const b = tour.back; tour = null; toured = b.toured = true; document.body.classList.remove('touring');
+  $('#openCoach').disabled = false; $('#openCoach').classList.remove('pulse');
+  job++; waitingFor = null; started = false; moved = new Set(); clean(); start(b);
+}
+function tourNext() {
+  if (++tour.i >= tour.steps.length) return endTour();
+  const s = tour.step = tour.steps[tour.i]; tour.done = false; job++; unsure();
+  if (s.coach) { mode = small() ? 'off' : 'full'; guide = false; }
+  if (!s.keep) {
+    const used = new Set([...s.rack, ...s.table.flat()]), pool = R.deck().filter(t => !used.has(t));
+    moved = new Set(); G = { ps: [{ name: 'You', rack: s.rack.slice(), open: !!s.open }, { name: 'Juno', level: 'easy', rack: pool.splice(0, 14), open: true }], table: s.table.map(x => x.slice()), pool, turn: 0, pass: 0, log: [], left: 0, over: '', score: '', paused: false, stat: { got: 0, max: 0 } };
+    me().rack = arrange(me().rack); drawLog(); clean(); begin();
+  } else draw();
+  $('#tour-t').focus({ preventScroll: true });
+}
+function tourCheck() {
+  const s = tour.step; if (!tour.done && s.when?.()) tour.done = true;
+  const last = tour.i === tour.steps.length - 1, end = $('#end'), n = $('#tour-next');
+  const key = tour.i + '/' + tour.done; $('#tour').classList.toggle('done', tour.done);
+  if ($('#tour').dataset.k !== key) {
+    $('#tour').dataset.k = key; $('#tour-t').textContent = `${tour.i + 1} of ${tour.steps.length}: ${s.t}`; $('#tour-p').innerHTML = tour.done ? '✓ ' + s.ok : s.say;
+    n.hidden = !tour.done; n.textContent = last ? 'Start playing' : 'Next'; $('#tour-skip').hidden = tour.done && last;
+    if (tour.done) n.focus({ preventScroll: true });
+  }
+  end.disabled = !s.end || tour.done; end.classList.toggle('pulse', !end.disabled); $('#openCoach').disabled = !s.coach; $('#openCoach').classList.toggle('pulse', !!s.coach && !tour.done);
+}
+function tourEnd() {
+  const s = tour.step; if (!s.end || tour.done) return;
+  const st = R.check(G.base, G.table, me().rack, me().open); if (!st.ok && !st.idle) return;
+  if (st.idle) { put(G.base); const t = G.pool.pop(); me().rack = arrange([...me().rack, t]); moved.add(t); } else me().open = true;
+  G.base = snap(); list = []; pick = -1; tour.done = true; draw();
+}
+const T = (c, n) => 'rbok'.indexOf(c) * 26 + n - 1;
+const LESSONS = [
+  ['Group of four: one is spare', [[T('r', 8), T('b', 8), T('o', 8)], [T('k', 8)]], 1],
+  ['Run of four or more: take an end', [[T('b', 4), T('b', 5), T('b', 6)], [T('b', 7)]], 1],
+  ['Run of seven: take the middle', [[T('r', 3), T('r', 4), T('r', 5)], [T('r', 6)], [T('r', 7), T('r', 8), T('r', 9)]], 1],
+  ['Save the joker for the last move', [[104]], 0]
+];
+function routine() {
+  const all = cfg.t || 90, parts = [[.12, 'Rack', 'Full sets?'], [.13, 'Table', 'One tile fits?'], [.35, 'Borrow', 'What is spare?'], [.3, 'Lay', 'Own sets first'], [.1, 'Check', 'All legal?']];
+  $('#lim').textContent = cfg.t ? cfg.t + ' seconds' : 'turn';
+  $('#routine').innerHTML = parts.map(([f, h, d]) => `<li style="flex-grow:${f * 100 + 12}"><b>${Math.round(all * f)} s</b><span><strong>${h}</strong><br> ${d}</span></li>`).join('');
+  $('#key').innerHTML = Array.from({ length: 13 }, (_, i) => { const n = i + 1, w = Math.min(3, n, 14 - n); return `<span class="${w === 3 ? 'top' : ''}"><i style="height:${w * 26}px">${w}</i><span class="tile c1">${faceOf(T('b', n))}</span></span>`; }).join('');
+  $('#lessons').innerHTML = LESSONS.map(([h, g, up]) => `<figure><div>${g.map((s, i) => `<span class="${i === up ? 'lift' : ''}">${s.map(t => `<span class="tile ${cls(t)}">${faceOf(t)}</span>`).join('')}</span>`).join('')}</div><figcaption>${h}</figcaption></figure>`).join('');
+}
+// Tips cover the game: reading them never costs time
+const reading = () => tour || document.body.matches('.tips,.solving');
+let last = performance.now();
+setInterval(() => {
+  const now = performance.now(), dt = Math.min(1, (now - last) / 1000); last = now;
+  if (!G || !cfg.t || !myTurn() || !started || G.paused || document.hidden || $('#setup').open || reading()) return;
+  G.left = Math.max(0, G.left - dt); clock();
+  if (help() === 'full' && best() && advice() !== lastAdvice) coach();
+  if (!G.left) endTurn(true);
+}, 200);
+
+/* ---------- input ---------- */
+const canDrag = t => !G.over && (myTurn() || t.closest('#rack'));
+document.addEventListener('pointerdown', e => {
+  if (e.target.closest('.play .rackbox,#table,#coach')) started = true;
+  const t = e.target.closest('.tile[data-id]');
+  if (!t || e.button || !e.isPrimary || !canDrag(t)) return;
+  const d = drag = { id: +t.dataset.id, x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse' };
+  // on a touch screen hold for a moment to pick up, so a quick swipe still scrolls
+  if (d.touch) d.hold = setTimeout(() => { if (drag === d) lift(d.x, d.y); }, 180);
+});
+const zone = e => document.elementFromPoint(e.clientX, e.clientY)?.closest('.gset,.grow,.set,#rack,#table');
+const unmark = () => document.querySelectorAll('.over').forEach(x => x.classList.remove('over'));
+function lift(x, y) {
+  drag.ids = sel.has(drag.id) ? [...sel] : [drag.id];
+  drag.el = document.createElement('div'); drag.el.className = 'ghosty';
+  drag.el.innerHTML = drag.ids.map(t => tileBtn(t)).join('').replace(/data-id="\d+"/g, ''); document.body.append(drag.el);
+  drag.ids.forEach(t => $(`.tile[data-id="${t}"]`)?.classList.add('held'));
+  drag.el.style.left = x + 'px'; drag.el.style.top = y + 'px';
+}
+document.addEventListener('pointermove', e => {
+  if (!drag || !e.isPrimary) return;
+  if (!drag.el) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+    if (drag.touch) { clearTimeout(drag.hold); drag = null; return; }
+    lift(e.clientX, e.clientY);
+  }
+  drag.el.style.left = e.clientX + 'px'; drag.el.style.top = e.clientY + 'px';
+  unmark(); const z = zone(e); if (z && z.id !== 'table') z.classList.add('over');
+});
+document.addEventListener('touchmove', e => { if (drag?.el) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', e => { if (e.target.closest('.tile')) e.preventDefault(); });
+document.addEventListener('pointerup', e => {
+  const d = drag; drag = null; if (!d) return; clearTimeout(d.hold); if (!d.el) return;
+  [...d.el.children].forEach((c, i) => landed.set(String(d.ids[i]), c.getBoundingClientRect()));
+  d.el.remove(); unmark(); skip = true; setTimeout(() => skip = false, 50);
+  const z = zone(e), cur = current();
+  if (!z) return draw();
+  if (z.id === 'rack') { const own = d.ids.filter(t => me().rack.includes(t)); return own.length === d.ids.length ? reorder(d.ids, e.clientX, e.clientY) : move(d.ids, 'rack'); }
+  if (z.id === 'table') { const f = $('.field').getBoundingClientRect(); dropAt = { x: e.clientX - f.left, y: e.clientY - f.top }; return move(d.ids, 'new'); }
+  if (z.matches('.gset')) {                        // join what the player already put down for this step
+    const i = cur ? G.table.findIndex(s => s.some(t => placed.has(t)) && s.every(t => cur.tiles.includes(t))) : -1;
+    return move(d.ids, i < 0 ? 'new' : i);
+  }
+  move(d.ids, +z.dataset.set);
+});
+document.addEventListener('pointercancel', () => { if (!drag) return; clearTimeout(drag.hold); const had = drag.el; had?.remove(); drag = null; if (had) { unmark(); draw(); } });
+function assist(m) { mode = m; if (small()) { guide = m === 'full'; away = false; hint = m === 'hint' ? 1 : 0; } draw(); }
+document.addEventListener('click', e => {
+  if (skip) return;
+  const b = e.target.closest('button');
+  if (sure && b?.id !== 'end') { unsure(); if (!b) draw(); }
+  if (!b && sel.size && myTurn()) {                // tap a set, the bare table or the rack to put the chosen tiles there
+    const z = e.target.closest('.set,#table,#rack'); if (!z) return;
+    return move([...sel], z.id === 'rack' ? 'rack' : z.id === 'table' ? 'new' : +z.dataset.set);
+  }
+  if (!b || b.disabled) return;
+  const d = b.dataset;
+  if (d.id) { if (!myTurn()) return; started = true; const t = +d.id; sel.has(t) ? sel.delete(t) : sel.add(t); const cur = current(); if (cur && !cur.tiles.includes(t)) away = true; draw(); }
+  else if (d.do === 'guide') { guide = !(guide && !away); away = false; if (guide) panel(''); draw(); }
+  else if (d.put) move([...sel], d.put === 'new' ? 'new' : +d.put);
+  else if (d.m) assist(d.m);
+  else if (d.plan) { pick = +d.plan; draw(); }
+  else if (d.do === 'step') { panel(''); follow(); } else if (d.do === 'all') { panel(''); follow(true); }
+  else if (d.do === 'again') deal(); else if (d.do === 'look') $('#result').close();
+  else if (d.choose) { $('#' + d.choose).value = d.v; picks(); $(`[data-choose=${d.choose}][data-v="${d.v}"]`).focus(); }
+  else if (d.do === 'tiles') { hint++; draw(); } else if (d.do === 'full') assist('full');
+});
+let wide = ''; const size = () => innerWidth + 'x' + (innerWidth <= 940 ? innerHeight : 0); addEventListener('resize', () => { if (size() !== wide) { wide = size(); if (G && !drag) return draw(); } arrows(); }); document.addEventListener('scroll', arrows, { capture: true, passive: true }); document.fonts?.ready.then(() => G && arrows());
+// tips is a panel over the game; on phones and narrow panes the coach is one too
+const PANEL = { coach: ['coaching', 'aside', '#shutCoach', '#openCoach'], tips: ['tips', '.learn', '#shutTips', '#tips'], solve: ['solving', '#solve', '#shutSolve', '#solver'] };
+const panel = name => {
+  const was = Object.keys(PANEL).find(k => k !== 'coach' && document.body.classList.contains(PANEL[k][0]));
+  $('#plans').classList.remove('show');
+  for (const k in PANEL) { const [c, , , b] = PANEL[k]; document.body.classList.toggle(c, k === name); $(b).setAttribute('aria-expanded', k === name); }
+  if (name) { $(PANEL[name][1]).scrollTop = 0; $(PANEL[name][2]).focus({ preventScroll: true }); if (name === 'solve') solver.show(); }
+  else if (was) $(PANEL[was][3]).focus({ preventScroll: true });
+  if (name !== 'solve' && location.hash === '#solver') history.replaceState(null, '', location.pathname + location.search);
+};
+const openSolver = () => { if ($('#setup').open) $('#setup').close(); panel('solve'); };
+/* The coach button on phones: a tap steps through off, hint and guide; sliding up pulls the sheet */
+const aid = () => help() === 'hint' ? 'hint' : help() === 'full' && guide ? away ? 'back' : 'guide' : 'off';
+function coachButton() {
+  const b = $('#openCoach'), k = aid(); face('#openCoach', k); b.dataset.aid = k;
+  // hint: how many of the best play's tiles are still on the rack; 0 = nothing to play, so draw
+  const top = best(), left = top ? top.played.filter(t => me().rack.includes(t)).length : 0;
+  const n = k === 'hint' && myTurn() ? top && !left ? '✓' : String(left) : '';
+  if (n) b.dataset.n = n; else delete b.dataset.n;
+  b.setAttribute('aria-label', `${ICON[k][0]}${n === '✓' ? ', all played' : n ? `, ${R.plural(left, 'tile')} to play` : ''}. Press to change, up arrow to see the plans`);
+}
+let bubbleOff = 0;
+function bubble() {
+  const el = $('#plans');
+  el.querySelector('span').textContent = ICON[aid()][0];
+  el.classList.toggle('bare', aid() === 'off'); el.classList.add('show'); clearTimeout(bubbleOff); bubbleOff = setTimeout(() => el.classList.remove('show'), 3500);
+}
+$('#openCoach').onclick = () => {
+  if (slid) return; if (G.over) return panel('coach');
+  const k = { off: 'hint', hint: 'guide', guide: 'off', back: 'guide' }[aid()];   // after going your own way, one tap brings the guide back
+  away = false; guide = k === 'guide'; mode = k === 'guide' ? 'full' : k; hint = k === 'hint' ? 1 : 0;
+  draw(); bubble();
+};
+$('#openCoach').addEventListener('keydown', e => { if (e.key === 'ArrowUp') { e.preventDefault(); panel('coach'); } });
+$('#plans').onclick = () => panel('coach');
+/* Drag the sheet: up from the button to open, down from its header to close */
+let slide = null, slid = false;
+const sheet = $('aside'), shade = $('#shade');
+function grab(e, opening) {
+  if (!small() || e.button || !e.isPrimary || e.target.closest('.chead button')) return;
+  slide = { opening, y: e.clientY, last: e.clientY, at: performance.now(), v: 0, h: sheet.offsetHeight, on: false }; slid = false;
+  e.currentTarget.setPointerCapture(e.pointerId);
+}
+function pull(e) {
+  if (!slide) return; const s = slide, now = performance.now();
+  if (!s.on) { if (Math.abs(e.clientY - s.y) < 8) return; s.on = slid = true; if (s.opening) sheet.scrollTop = 0; $('#plans').classList.remove('show'); sheet.style.visibility = 'visible'; sheet.style.transition = shade.style.transition = 'none'; }
+  s.v = (e.clientY - s.last) / Math.max(1, now - s.at); s.last = e.clientY; s.at = now;
+  s.pos = Math.min(s.h, Math.max(0, s.opening ? e.clientY - (innerHeight - s.h) : e.clientY - s.y));
+  sheet.style.transform = `translateY(${s.pos}px)`; shade.style.opacity = 1 - s.pos / s.h;
+}
+function drop(e) {
+  const s = slide; slide = null; if (!s || !s.on) return;
+  sheet.style.cssText = shade.style.cssText = ''; setTimeout(() => slid = false, 50);
+  const cancel = e.type === 'pointercancel';
+  // a flick decides by direction, a slow drag by where it stops
+  panel(cancel ? (s.opening ? '' : 'coach') : (Math.abs(s.v) > .35 ? s.v < 0 : s.pos < s.h * (s.opening ? .72 : .3)) ? 'coach' : '');
+}
+for (const [q, opening] of [['#openCoach', true], ['.chead', false]]) { const el = $(q); el.addEventListener('pointerdown', e => grab(e, opening)); el.addEventListener('pointermove', pull); el.addEventListener('pointerup', drop); el.addEventListener('pointercancel', drop); }
+const solver = RackSolver($('#sv'));
+for (const q of ['#solver', '#solver-new', '#solver-tips']) $(q).onclick = openSolver;
+addEventListener('hashchange', () => { if (location.hash === '#solver') openSolver(); });
+$('#tips').onclick = () => panel('tips'); $('#tour-start').onclick = startTour; $('#tour-next').onclick = tourNext; $('#tour-skip').onclick = endTour;
+$('#shade').onclick = $('#shutCoach').onclick = $('#shutTips').onclick = $('#shutSolve').onclick = () => panel('');
+document.addEventListener('keydown', e => { if (e.key === 'Escape') panel(''); });
+// While a tile is held at the table's edge, scroll it. Only after a pause, and a longer one over a set:
+// otherwise the set the player is aiming at slides away just as they let go.
+let edge = 0, edgeAt = 0;
+setInterval(() => {
+  if (!drag?.el) { edge = 0; return; }
+  const t = $('#table'), b = t.getBoundingClientRect(), y = parseFloat(drag.el.style.top);
+  const e = y > b.top - 20 && y < b.top + 34 ? -1 : y > b.bottom - 34 && y < b.bottom + 8 ? 1 : 0;
+  if (e !== edge) { edge = e; edgeAt = performance.now(); }
+  if (e && performance.now() - edgeAt > (document.querySelector('.set.over,.gset.over') ? 800 : 300)) t.scrollTop += 7 * e;
+}, 16);
+$('#reset').onclick = () => { put(G.base); sel.clear(); draw(); };
+$('#sort').onclick = () => { sortBy = sortBy === 'color' ? 'number' : 'color'; me().rack = arrange(me().rack); draw(); };
+/* Drawing ends the turn for good, so a stray tap must not do it. Before opening it asks only if the
+   rack can reach 30: below that no play is allowed. Once open, it asks when a play exists, and with
+   the coach off always, because asking only sometimes would give the answer away. */
+const askFirst = () => !me().open ? !!best() : help() === 'off' || !!best() || sel.size > 0 && list.length > 0;
+$('#end').onclick = () => {
+  if (G.over) return deal();
+  if (tour) return tourEnd();
+  if (R.check(G.base, G.table, me().rack, me().open).idle && askFirst()) {
+    if (!sure) { sure = performance.now(); clearTimeout(sureOff); sureOff = setTimeout(() => { unsure(); if (!drag) draw(); }, 4000); return draw(); }
+    if (performance.now() - sure < 300) return;    // a double tap is one tap
+  }
+  unsure(); endTurn();
+};
+$('#clock').onclick = () => setPause(!G.paused);
+document.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'p' && !tour && !document.body.classList.contains('solving') && !e.metaKey && !e.ctrlKey && !e.altKey && !$('#setup').open && !e.target.closest('select,input')) setPause(!G.paused); });
+const openSetup = () => { $('#s-n').value = cfg.n; $('#s-l').value = cfg.l; $('#s-t').value = cfg.t; picks(); $('#setup').showModal(); };
+/* Setup: every choice in view. The hidden selects hold the values. */
+function picks() {
+  const l = $('#s-l').value, short = { 30: '30 s', 60: '60 s', 90: '90 s', 120: '2 min', 0: '∞' };
+  document.querySelectorAll('#setup select').forEach(s => {
+    let box = s.nextElementSibling;
+    if (!box?.matches('.pick')) { box = document.createElement('div'); box.className = 'pick'; box.setAttribute('role', 'group'); box.setAttribute('aria-labelledby', s.id + '-h'); s.after(box); }
+    const now = [...s.options].find(o => o.value === s.value) || s.options[0];
+    box.innerHTML = [...s.options].map(o => `<button type="button" data-choose="${s.id}" data-v="${o.value}" aria-label="${o.text}" aria-pressed="${o === now}">${s.id === 's-n' ? castOf(+o.value, l).map(c => `<svg viewBox="0 0 48 48" aria-hidden="true">${FACE[c.n]}</svg>`).join('') : s.id === 's-t' ? short[o.value] : o.text.split(':')[0]}</button>`).join('')
+      + (s.id === 's-l' ? `<p>${now.text.split(': ')[1] || 'Each opponent plays at a different strength'}</p>` : '');
+  });
+}
+$('#new').onclick = openSetup; $('#s-x').onclick = () => $('#setup').close();
+$('#s-go').onclick = () => { cfg = { n: +$('#s-n').value, l: $('#s-l').value, t: +$('#s-t').value }; $('#setup').close(); deal(); };
+
+// on its own website the game also reopens without internet, and links to its guide
+if (window.claude) $('#more').remove();
+else if (/^https?:$/.test(location.protocol)) try { navigator.serviceWorker?.register('sw.js').catch(() => {}); } catch {}
+
+window.claude?.hot?.snapshot(() => kept);
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data);
+if (location.hash === '#solver') openSolver();
+}
