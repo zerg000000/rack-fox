@@ -165,3 +165,8 @@ test('in full games every step moves each tile once and says truly how many sets
     }
   }
 });
+
+test('sw.js carries the version of the files it serves (run: node stamp.js)', () => {
+  const { fingerprint, stamped } = require('../stamp.js');
+  assert.equal(stamped(), fingerprint());
+});

@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <title>Rack Fox: Tile Rummy Practice with a Coach</title>
 <meta name="claude:search" content="Rack Fox, a playable tile rummy practice game in the style of Rummikub, against one to three computer opponents, with a turn clock. A coach panel suggests one or more solutions for each turn, and draws each step on the board with arrows, ghost tiles and a pace bar. A solver screen takes the tiles of a real game and shows the best play. Ivory number tiles on a teal table with a wooden rack.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" media="(prefers-color-scheme:light)" content="#0e6a70">
+<meta name="theme-color" media="(prefers-color-scheme:dark)" content="#0a3f45">
 <meta name="description" content="Practise tile rummy alone against computer opponents. A built-in solver shows your best play, step by step. For players of Rummikub and similar games.">
 <meta property="og:type" content="website">
 <link rel="canonical" href="https://zerg000000.github.io/rack-fox/">
@@ -18,11 +20,16 @@
 <meta property="og:title" content="Rack Fox: Tile Rummy Practice with a Coach">
 <meta property="og:description" content="Practise tile rummy alone against computer opponents. A built-in solver shows your best play, step by step. For players of Rummikub and similar games.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cpath%20d%3D%22M7%205l12%209h10L41%205l1%2022L24%2045%206%2027z%22%20fill%3D%22%23e8762c%22/%3E%3Cpath%20d%3D%22M29%2014L41%205l1%2022-18%2018z%22%20fill%3D%22%23c95d1b%22/%3E%3Cpath%20d%3D%22M6%2027l12%201%206%209%206-9%2012-1-18%2018z%22%20fill%3D%22%23fff3e2%22/%3E%3Ccircle%20cx%3D%2217%22%20cy%3D%2223%22%20r%3D%222.4%22/%3E%3Ccircle%20cx%3D%2231%22%20cy%3D%2223%22%20r%3D%222.4%22/%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%2238%22%20r%3D%223%22/%3E%3C/svg%3E">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Rack Fox">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": ["VideoGame", "WebApplication"], "name": "Rack Fox", "alternateName": "Rack Fox: Tile Rummy Practice", "description": "Practise tile rummy alone against computer opponents. A built-in solver shows your best play, step by step. For players of Rummikub and similar games.", "applicationCategory": "GameApplication", "gamePlatform": "Web browser", "operatingSystem": "Any", "genre": ["Tile rummy", "Board game", "Puzzle"], "playMode": "SinglePlayer", "isAccessibleForFree": true, "inLanguage": "en", "featureList": ["One to three computer opponents at three strengths", "Exact solver that finds the most tiles you can play each turn", "Enter the tiles of a real game and see the best play", "Step-by-step guide drawn on the table", "Turn clock from 30 seconds to no limit", "Interactive tutorial", "Playable offline once loaded"]}</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="edge"></div><div id="foot"></div>
 <main>
   <section class="play" aria-label="Game">
     <header>
@@ -32,8 +39,10 @@
       <button id="tips" class="ghost" aria-expanded="false"></button>
       <button id="new" class="ghost"></button>
     </header>
-    <div id="tour" role="region" aria-label="Tutorial"><div aria-live="polite"><h2 id="tour-t" tabindex="-1"></h2><p id="tour-p"></p></div><button id="tour-next" class="main" hidden>Next</button><button id="tour-skip" class="ghost">Skip</button></div>
+    <div id="tour" role="region" aria-label="Tutorial"><div id="tour-dots" role="img"></div><button id="tour-skip" class="ghost">Skip</button></div>
     <div id="table" aria-label="Table"></div>
+    <div id="tour-card"><div aria-live="polite"><h2 id="tour-t" tabindex="-1"></h2><p id="tour-p"></p></div><button id="tour-next" class="main" hidden>Next</button></div>
+    <div id="news" role="status" hidden>New version ready<button id="news-go" class="main">Update</button></div>
     <div class="rackbox">
       <div id="notice" role="status"></div>
       <div id="pace" aria-hidden="true"></div>
@@ -69,7 +78,7 @@
 </main>
 
 <section class="learn">
-  <button id="shutTips" class="shut" aria-label="Close tips"></button>
+  <div class="sv-head"><h2>Tips</h2><button id="shutTips" class="shut" aria-label="Close tips"></button></div>
   <div class="wrap">
     <div class="again"><button id="tour-start" class="main">Play the tutorial</button><button id="solver-tips" class="ghost">Solve a real table</button><span>Your game waits.</span></div>
     <h2>How to use your <span id="lim">90 seconds</span></h2>
@@ -152,6 +161,7 @@
 
 <i id="probe"></i>
 <div id="fly" aria-hidden="true"></div>
+<div id="hand" aria-hidden="true" hidden><svg viewBox="0 0 48 52"><g stroke="#11292c" stroke-width="5" stroke-linejoin="round" fill="#fff"><rect x="17" y="3" width="11" height="32" rx="5.5"/><path d="M17 28l-5-4c-4-3-8 1-5 5l8 13c2 4 5 6 10 6h6c7 0 12-5 12-12v-6c0-4-3-6-7-6z"/></g><g fill="#fff"><rect x="17" y="3" width="11" height="32" rx="5.5"/><path d="M17 28l-5-4c-4-3-8 1-5 5l8 13c2 4 5 6 10 6h6c7 0 12-5 12-12v-6c0-4-3-6-7-6z"/></g></svg></div>
 <svg id="arrows" aria-hidden="true"></svg>
 <script src="engine.js"></script>
 <script src="tiles.js"></script>

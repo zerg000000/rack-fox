@@ -64,7 +64,7 @@ function tableHTML(cur, turn, base) {
     if (it.ghost) return `<button class="set gset" ${at} data-do="step" aria-label="Do step ${cur.i + 1}. ${plain(cur.text)}"><b class="tag"><u>${cur.i + 1}</u>${cur.shape === 'run' ? 'Run' : 'Group'}</b>${cur.tiles.map(ghost).join('')}</button>`;
     const i = it.i, s = G.table[i], L = R.layout(s), hit = s.filter(t => need.has(t)), rest = s.filter(t => !need.has(t)), grow = i === grown;
     const inner = grow ? cur.tiles.map(t => s.includes(t) ? tileBtn(t) : `<button class="tile g ${cls(t)}" data-g="${t}" data-do="step" aria-label="Add ${R.name(t)} here">${faceOf(t)}</button>`).join('')
-      : L.order.map(t => tileBtn(t, (need.has(t) || tour && !tour.done && tour.step.want.includes(t) ? 'go ' : '') + (lend.has(t) ? 'hint ' : '') + (moved.has(t) || turn && base.has(t) ? 'mine' : ''))).join('');
+      : L.order.map(t => tileBtn(t, (need.has(t) || glows(t) ? 'go ' : '') + (lend.has(t) ? 'hint ' : '') + (moved.has(t) || turn && base.has(t) ? 'mine' : ''))).join('');
     let note = '';
     if (cur && !grow && hit.length && rest.length) {
       const later = cur.plan.steps.findIndex((x, k) => k > cur.i && x.tiles.some(t => rest.includes(t)));
@@ -162,6 +162,8 @@ function fly(list) {
     e.animate([{ opacity: 0 }, { opacity: 0 }], { ...time, easing: 'linear' });
   });
 }
+// in the tutorial: tiles of the lesson's goal that still have to move
+const glows = t => { const g = !tour || tour.done ? null : tour.step.goal; return !!g?.includes(t) && !G.table.some(s => s.includes(t) && s.every(x => g.includes(x))); };
 function draw() {
   $('#fly').textContent = '';
   const inRack = new Set([...document.querySelectorAll('#rack .tile')].map(e => e.dataset.id));
@@ -171,10 +173,9 @@ function draw() {
   $('#foes').innerHTML = G.ps.slice(1).map((p, i) => `<div class="foe${G.turn === i + 1 && !G.over ? ' on' : ''}${p.rack.length <= 3 ? ' low' : ''}"><svg viewBox="0 0 48 48" aria-hidden="true">${FACE[p.name]}</svg><div><b>${p.name}</b><span>${p.rack.length}<s> ${p.rack.length === 1 ? 'tile' : 'tiles'}</s><i>, ${p.level}${p.open ? '' : ', not open'}</i>${p.open ? '' : `<u title="Not open yet">${icon('lock')}</u>`}</span></div></div>`).join('');
   $('#table').innerHTML = (G.table.length ? '' : `<p class="empty">${me().open ? 'The table is empty.' : 'Open with sets from your rack worth 30 or more.'}</p>`)
     + tableHTML(cur, turn, base);
-  const want = new Set(tour && !tour.done ? tour.step.want : []);
   const hot = hint && mode === 'hint' && best() ? new Set(best().played) : new Set(), at = new Map();
   if (pl) pl.steps.forEach((s, i) => s.mine.forEach(t => at.set(t, i + 1)));
-  const one = t => tileBtn(t, (moved.has(t) ? 'mine ' : '') + (hot.has(t) ? 'hint ' : '') + (cur?.tiles.includes(t) || want.has(t) ? 'go' : ''), at.get(t));
+  const one = t => tileBtn(t, (moved.has(t) ? 'mine ' : '') + (hot.has(t) ? 'hint ' : '') + (cur?.tiles.includes(t) || glows(t) ? 'go' : ''), at.get(t));
   const kit = t => kits.findIndex(k => k.includes(t)), runs = [];
   for (const t of me().rack) { const k = kit(t), last = runs[runs.length - 1]; if (last && k >= 0 && last.k === k) last.t.push(t); else runs.push({ k, t: [t] }); }
   const rack = $('#rack'); if (rackTurn !== G.log[0]?.k + '/' + innerWidth) { rack.style.minHeight = ''; rackTurn = G.log[0]?.k + '/' + innerWidth; }
@@ -469,20 +470,34 @@ function start(data) {
   if (G.over) return draw();
   begin(G.turn === 0); if (!toured) startTour();
 }
-/* ---------- tutorial: the real table and the real buttons, with prepared tiles ---------- */
+/* ---------- tutorial: the real table and the real buttons, with prepared tiles ----------
+   Each lesson has one goal set. cue() looks at the table and returns the next single action:
+   what to say, and what the hand points at (to) or drags (from, to). */
 const TOUR = () => {
   const r = n => T('r', n), b = n => T('b', n), o = n => T('o', n), k = n => T('k', n), tens = [r(10), b(10), k(10)], run = [b(5), b(6), b(7)];
-  const has = ids => G.table.some(s => ids.every(t => s.includes(t))), clean = () => G.table.every(s => R.layout(s).ok);
+  const at = t => `.tile[data-id="${t}"]`, setOf = t => `.set[data-set="${G.table.findIndex(s => s.includes(t))}"]`;
+  const made = goal => G.table.some(s => goal.every(t => s.includes(t))) && G.table.every(s => R.layout(s).ok);
+  const lesson = l => ({ ...l, when: l.end ? null : () => made(l.goal), cue: () => {
+    const { goal } = l, was = G.base.table, own = G.table.filter(s => s.every(t => goal.includes(t)));
+    if (made(goal)) return { say: l.then, to: '#end' };
+    if (own.length > 1 || G.table.some(s => !own.includes(s) && !was.some(x => s.every(t => x.includes(t))))) return { say: 'Not quite. Tap <b>Reset</b> to try again.', to: '#reset' };
+    const extra = [...sel].find(t => !goal.includes(t)), home = own[0]?.[0], place = home === undefined ? '.fresh' : setOf(home);
+    if (extra !== undefined) return { say: 'Not that one. Tap it again.', to: at(extra) };
+    const todo = goal.filter(t => !own[0]?.includes(t)), next = todo.filter(t => !sel.has(t));
+    if (!next.length || l.drag && sel.size) return home === undefined ? { say: 'Now tap <b>New set</b>.', to: '.fresh' } : { say: 'Now tap <b>+</b> on the set.', to: place + ' .put' };
+    return l.drag ? { say: l.drag(todo), from: at(next[0]), to: place } : { say: l.tap(next), to: at(next[0]) };
+  } });
   return [
-    { t: 'Make a group', say: 'Be first to empty your rack. Tap the three 10s, then tap <b>New set</b>.', ok: 'Same number, different colours: that is a group.', rack: [...tens, ...run, r(2)], table: [], want: tens, when: () => has(tens) && clean() },
-    { t: 'Open with 30', say: 'Your first play must add up to 30. 10 + 10 + 10 does it. Press <b>End</b>.', ok: 'You are open. From now on, sets of any value count.', want: [], end: true, keep: true },
-    { t: 'Make a run', say: 'Now drag: put blue 5 on <b>New set</b>, then drop 6 and 7 on it.', ok: 'Same colour, in a row: that is a run.', rack: [...run, r(2), k(12)], table: [tens], want: run, open: true, when: () => has(run) && clean() },
-    { t: 'Add to the table', say: 'Sets on the table belong to everyone. Add your blue 8 to the run.', ok: 'One tile gone, without a set of your own.', rack: [b(8), r(2), k(12)], table: [tens, run], want: [b(8)], open: true, when: () => has([...run, b(8)]) && clean() },
-    { t: 'Borrow a tile', say: 'Four 9s can spare one. Tap orange 7, 8 and the orange 9, then <b>New set</b>.', ok: 'You may move any table tile, as long as every set ends up legal.', rack: [o(7), o(8), r(2), k(12)], table: [[r(9), b(9), o(9), k(9)], tens], want: [o(7), o(8), o(9)], open: true, when: () => has([o(7), o(8), o(9)]) && clean() },
-    { t: 'Nothing fits?', say: 'Then press <b>Draw</b>. You get one tile and your turn ends.', ok: 'That is a normal turn. About half of all turns are draws.', rack: [r(2), b(4), k(12)], table: [[r(9), b(9), k(9)], tens], want: [], open: true, end: true },
-    small() ? { t: 'Ask the coach', say: 'Tap the <b>light bulb</b>. One tap marks tiles, a second draws arrows.', ok: 'Slide up on the bulb to see every plan. Now play for real.', coach: true }
-      : { t: 'Ask the coach', say: 'In the Coach panel, press <b>Show on table</b>.', ok: 'Follow the arrows, or play your own way. Now play for real.', coach: true }
-  ].map(s => s.coach ? { ...s, rack: [r(7), o(3), k(12)], table: [[r(4), r(5), r(6)], tens], want: [], open: true, when: () => small() ? aid() !== 'off' : !!plan() } : s);
+    { t: 'Welcome', intro: true, say: 'Empty your rack first to win.', go: 'Show me', rack: [...tens, ...run, r(2)], table: [] },
+    lesson({ goal: tens, keep: true, end: true, tap: n => n.length === 3 ? 'Tap the three 10s.' : n.length === 2 ? 'Two more 10s.' : 'One more 10.', then: 'A group! It makes 30. Tap <b>End</b>.', done: 'You are open', ok: 'Your first play needs 30 points. After that, any set counts.' }),
+    lesson({ goal: run, rack: [...run, r(2), k(12)], table: [tens], open: true, drag: n => n.length === 3 ? 'Hold the blue 5 and drag it to <b>New set</b>.' : n.length === 2 ? 'Drag the 6 next to it.' : 'Now drag the 7.', done: 'That is a run', ok: 'One colour, numbers in a row.' }),
+    lesson({ goal: [...run, b(8)], rack: [b(8), r(2), k(12)], table: [tens, run], open: true, drag: () => 'Drag your blue 8 onto the run.', done: 'One tile gone', ok: 'You can add to any set on the table.' }),
+    lesson({ goal: [o(7), o(8), o(9)], rack: [o(7), o(8), r(2), k(12)], table: [[r(9), b(9), o(9), k(9)], tens], open: true, tap: n => n.length === 3 ? 'Tap your orange 7 and 8.' : n.includes(o(9)) && n.length === 1 ? 'Four 9s can spare one. Tap the orange 9.' : 'Now tap the other one.', done: 'You borrowed a tile', ok: 'Any table tile can move, if every set stays legal.' }),
+    { t: 'Draw', rack: [r(2), b(4), k(12)], table: [[r(9), b(9), k(9)], tens], open: true, end: true, cue: () => ({ say: 'Nothing fits here. Tap <b>Draw</b>.', to: '#end' }), done: 'Turn over', ok: 'You got one new tile. That is normal, about every second turn.' },
+    { t: 'Coach', coach: true, rack: [r(7), o(3), k(12)], table: [[r(4), r(5), r(6)], tens], open: true, when: () => small() ? aid() !== 'off' : !!plan(),
+      cue: () => small() ? { say: 'Stuck? Tap the <b>light bulb</b>.', to: '#openCoach' } : { say: 'Stuck? Press <b>Show on table</b>.', to: '[data-do=guide]' },
+      done: 'That is your coach', get ok() { return small() ? 'Tap again for arrows. Slide up for every plan.' : 'Follow the arrows, or play your own way.'; } }
+  ];
 };
 function startTour() {
   if (!kept || tour) return;
@@ -490,17 +505,18 @@ function startTour() {
   const back = JSON.parse(JSON.stringify(kept)); if (G.turn === 0) back.G.left = G.left;   // the real game waits exactly as it is
   $('#notice').classList.remove('show');
   tour = { back, steps: TOUR(), i: -1 }; cfg = { n: 1, l: 'easy', t: 0 }; mode = 'off'; guide = false; sortBy = 'color';
-  document.body.classList.add('touring'); tourNext();
+  document.body.classList.add('touring'); $('#tour-card').dataset.k = ''; tourNext();
 }
 const clean = () => { rackTurn = ''; $('#rack').innerHTML = $('#table').innerHTML = ''; };   // a new scene appears at once, nothing slides over from the last
 function endTour() {
-  const b = tour.back; tour = null; toured = b.toured = true; document.body.classList.remove('touring');
+  const b = tour.back; tour = null; toured = b.toured = true; document.body.classList.remove('touring', 'ask'); point();
   $('#openCoach').disabled = false; $('#openCoach').classList.remove('pulse');
   job++; waitingFor = null; started = false; moved = new Set(); clean(); start(b);
 }
 function tourNext() {
   if (++tour.i >= tour.steps.length) return endTour();
   const s = tour.step = tour.steps[tour.i]; tour.done = false; job++; unsure();
+  document.body.classList.toggle('ask', !!s.coach);
   if (s.coach) { mode = small() ? 'off' : 'full'; guide = false; }
   if (!s.keep) {
     const used = new Set([...s.rack, ...s.table.flat()]), pool = R.deck().filter(t => !used.has(t));
@@ -511,15 +527,37 @@ function tourNext() {
 }
 function tourCheck() {
   const s = tour.step; if (!tour.done && s.when?.()) tour.done = true;
-  const last = tour.i === tour.steps.length - 1, end = $('#end'), n = $('#tour-next');
-  const key = tour.i + '/' + tour.done; $('#tour').classList.toggle('done', tour.done);
-  if ($('#tour').dataset.k !== key) {
-    $('#tour').dataset.k = key; $('#tour-t').textContent = `${tour.i + 1} of ${tour.steps.length}: ${s.t}`; $('#tour-p').innerHTML = tour.done ? '✓ ' + s.ok : s.say;
-    n.hidden = !tour.done; n.textContent = last ? 'Start playing' : 'Next'; $('#tour-skip').hidden = tour.done && last;
-    if (tour.done) n.focus({ preventScroll: true });
+  const last = tour.i === tour.steps.length - 1, n = $('#tour-next'), card = $('#tour-card'), c = tour.cue = tour.done || s.intro ? null : s.cue(), say = tour.done ? s.done : s.intro ? s.say : c.say;
+  card.classList.toggle('done', tour.done);
+  if (card.dataset.k !== tour.i + say) {
+    card.dataset.k = tour.i + say; $('#tour-t').innerHTML = say; $('#tour-p').textContent = tour.done ? s.ok : '';
+    n.hidden = !!c; n.textContent = s.intro ? s.go : last ? 'Start playing' : 'Next'; $('#tour-skip').hidden = tour.done && last;
+    $('#tour-dots').innerHTML = tour.steps.slice(1).map((_, i) => `<i class="${i + 1 < tour.i || i + 1 === tour.i && tour.done ? 'ok' : i + 1 === tour.i ? 'now' : ''}"></i>`).join('');
+    $('#tour-dots').setAttribute('aria-label', s.intro ? 'Tutorial, 6 short lessons' : `Lesson ${tour.i} of ${tour.steps.length - 1}`);
+    if (!n.hidden) n.focus({ preventScroll: true });
   }
-  end.disabled = !s.end || tour.done; end.classList.toggle('pulse', !end.disabled); $('#openCoach').disabled = !s.coach; $('#openCoach').classList.toggle('pulse', !!s.coach && !tour.done);
+  document.querySelectorAll('.aim').forEach(e => e.classList.remove('aim')); if (c) $(c.to)?.classList.add('aim');
+  $('#end').disabled = c?.to !== '#end'; $('#end').classList.remove('pulse'); $('#openCoach').disabled = !s.coach;
+  point(260);
 }
+/* The hand: taps on its target, or carries on from one place to another. It leaves while a finger is down. */
+let pointing = 0, wave = null;
+function point(wait) {
+  const h = $('#hand'); clearTimeout(pointing); wave?.cancel(); wave = null; h.hidden = true;
+  if (!wait || !tour?.cue) return;
+  pointing = setTimeout(() => {
+    const c = tour?.cue, to = c && $(c.to), from = c?.from && $(c.from); if (!to || drag || document.body.matches('.coaching')) return;
+    to.scrollIntoView({ block: 'nearest' });
+    const mid = e => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height * .62]; }, [x, y] = mid(to), [a, b] = from ? mid(from) : [x, y], flip = !from && y > innerHeight - 64;
+    h.hidden = false; h.classList.toggle('flip', flip); h.style.left = a + 'px'; h.style.top = b + 'px';
+    if (calm) return;
+    const off = flip ? -12 : 12;
+    wave = from ? h.animate([{ transform: 'translateY(12px)', opacity: 0 }, { transform: 'none', opacity: 1, offset: .15 }, { transform: 'scale(.9)', offset: .28 }, { transform: `translate(${x - a}px,${y - b}px) scale(.9)`, offset: .72, easing: 'ease-out' }, { transform: `translate(${x - a}px,${y - b}px)`, opacity: 1, offset: .85 }, { transform: `translate(${x - a}px,${y - b + 12}px)`, opacity: 0 }], { duration: 2400, iterations: Infinity, easing: 'ease-in-out' })
+      : h.animate([{ transform: `translateY(${off}px)` }, { transform: 'scale(.92)', offset: .45 }, { transform: 'scale(.92)', offset: .55 }, { transform: `translateY(${off}px)` }], { duration: 1200, iterations: Infinity, easing: 'ease-in-out' });
+  }, wait);
+}
+addEventListener('pointerdown', () => { if (tour) point(); }, true);
+for (const k of ['pointerup', 'pointercancel', 'resize']) addEventListener(k, () => { if (tour) point(500); });
 function tourEnd() {
   const s = tour.step; if (!s.end || tour.done) return;
   const st = R.check(G.base, G.table, me().rack, me().open); if (!st.ok && !st.idle) return;
@@ -582,6 +620,8 @@ document.addEventListener('pointermove', e => {
 });
 document.addEventListener('touchmove', e => { if (drag?.el) e.preventDefault(); }, { passive: false });
 document.addEventListener('contextmenu', e => { if (e.target.closest('.tile')) e.preventDefault(); });
+// Safari can ignore the page's no-zoom setting, so stop the pinch itself on touch screens
+document.addEventListener('gesturestart', e => { if (matchMedia('(pointer:coarse)').matches) e.preventDefault(); });
 document.addEventListener('pointerup', e => {
   const d = drag; drag = null; if (!d) return; clearTimeout(d.hold); if (!d.el) return;
   [...d.el.children].forEach((c, i) => landed.set(String(d.ids[i]), c.getBoundingClientRect()));
@@ -625,7 +665,7 @@ const panel = name => {
   const was = Object.keys(PANEL).find(k => k !== 'coach' && document.body.classList.contains(PANEL[k][0]));
   $('#plans').classList.remove('show');
   for (const k in PANEL) { const [c, , , b] = PANEL[k]; document.body.classList.toggle(c, k === name); $(b).setAttribute('aria-expanded', k === name); }
-  if (name) { $(PANEL[name][1]).scrollTop = 0; $(PANEL[name][2]).focus({ preventScroll: true }); if (name === 'solve') solver.show(); }
+  if (name) { const box = $(PANEL[name][1]); box.scrollTop = box.lastElementChild.scrollTop = 0; $(PANEL[name][2]).focus({ preventScroll: true }); if (name === 'solve') solver.show(); }
   else if (was) $(PANEL[was][3]).focus({ preventScroll: true });
   if (name !== 'solve' && location.hash === '#solver') history.replaceState(null, '', location.pathname + location.search);
 };
@@ -667,7 +707,7 @@ function pull(e) {
   if (!s.on) { if (Math.abs(e.clientY - s.y) < 8) return; s.on = slid = true; if (s.opening) sheet.scrollTop = 0; $('#plans').classList.remove('show'); sheet.style.visibility = 'visible'; sheet.style.transition = shade.style.transition = 'none'; }
   s.v = (e.clientY - s.last) / Math.max(1, now - s.at); s.last = e.clientY; s.at = now;
   s.pos = Math.min(s.h, Math.max(0, s.opening ? e.clientY - (innerHeight - s.h) : e.clientY - s.y));
-  sheet.style.transform = `translateY(${s.pos}px)`; shade.style.opacity = 1 - s.pos / s.h;
+  sheet.style.transform = `translateY(${s.pos}px)`; shade.style.visibility = 'visible'; shade.style.opacity = 1 - s.pos / s.h;
 }
 function drop(e) {
   const s = slide; slide = null; if (!s || !s.on) return;
@@ -727,7 +767,24 @@ $('#s-go').onclick = () => { cfg = { n: +$('#s-n').value, l: $('#s-l').value, t:
 
 // on its own website the game also reopens without internet, and links to its guide
 if (window.claude) $('#more').remove();
-else if (/^https?:$/.test(location.protocol)) try { navigator.serviceWorker?.register('sw.js').catch(() => {}); } catch {}
+else if (/^https?:$/.test(location.protocol)) try { updates(); } catch {}
+/* An installed app can stay open for days. Look for a new version at each return to it. If one arrives
+   before the player has touched anything, load it at once, otherwise offer it. The game is saved either way. */
+function updates() {
+  const sw = navigator.serviceWorker; if (!sw) return;
+  let had = !!sw.controller, back = performance.now(), touched = false, reg, asked = 0;
+  addEventListener('pointerdown', () => touched = true, true);
+  sw.register('sw.js', { updateViaCache: 'none' }).then(r => reg = r, () => {});
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return; back = performance.now(); touched = false;
+    if (back - asked > 60000) { asked = back; reg?.update().catch(() => {}); }
+  });
+  sw.addEventListener('controllerchange', () => {
+    if (!had) { had = true; return; }              // the very first visit, not an update
+    if (!touched && !tour && performance.now() - back < 8000) location.reload(); else $('#news').hidden = false;
+  });
+  $('#news-go').onclick = () => location.reload();
+}
 
 window.claude?.hot?.snapshot(() => kept);
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data);

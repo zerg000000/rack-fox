@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <title>Solver for Rummikub tiles: enter your rack, see the best move | Rack Fox</title>
 <meta name="description" content="Free solver for Rummikub and similar tile rummy games. Enter your rack and the sets on the table by hand, and see the best play step by step. Works offline.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" media="(prefers-color-scheme:light)" content="#0a5358">
+<meta name="theme-color" media="(prefers-color-scheme:dark)" content="#072f34">
 <meta property="og:type" content="website">
 <link rel="canonical" href="https://zerg000000.github.io/rack-fox/solver.html">
 <meta property="og:url" content="https://zerg000000.github.io/rack-fox/solver.html">
@@ -16,13 +18,17 @@
 <meta property="og:site_name" content="Rack Fox">
 <meta property="og:title" content="Solver for Rummikub tiles: enter your rack, see the best move | Rack Fox">
 <meta property="og:description" content="Free solver for Rummikub and similar tile rummy games. Enter your rack and the sets on the table by hand, and see the best play step by step. Works offline.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cpath%20d%3D%22M7%205l12%209h10L41%205l1%2022L24%2045%206%2027z%22%20fill%3D%22%23e8762c%22/%3E%3Cpath%20d%3D%22M29%2014L41%205l1%2022-18%2018z%22%20fill%3D%22%23c95d1b%22/%3E%3Cpath%20d%3D%22M6%2027l12%201%206%209%206-9%2012-1-18%2018z%22%20fill%3D%22%23fff3e2%22/%3E%3Ccircle%20cx%3D%2217%22%20cy%3D%2223%22%20r%3D%222.4%22/%3E%3Ccircle%20cx%3D%2231%22%20cy%3D%2223%22%20r%3D%222.4%22/%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%2238%22%20r%3D%223%22/%3E%3C/svg%3E">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Rack Fox">
 <script type="application/ld+json">[{"@context": "https://schema.org", "@type": "WebApplication", "name": "Rack Fox solver", "description": "Free solver for Rummikub and similar tile rummy games. Enter your rack and the sets on the table by hand, and see the best play step by step. Works offline.", "applicationCategory": "GameApplication", "operatingSystem": "Any", "isAccessibleForFree": true, "inLanguage": "en"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How do I use it?", "acceptedAnswer": {"@type": "Answer", "text": "Tap the tiles on your rack. Then tap New set and enter each set on the table. Say whether you have made your first 30 points, and tap Show best play. You get the tiles to play, the order to move them in, and how the table should look afterwards."}}, {"@type": "Question", "name": "What does best play mean?", "acceptedAnswer": {"@type": "Answer", "text": "The play that gets the most tiles off your rack, and then the highest numbers. The solver checks every way to share out the table and your rack. If a smaller play leaves more of the table alone, it is listed too."}}, {"@type": "Question", "name": "Why does it want to save my joker?", "acceptedAnswer": {"@type": "Answer", "text": "A joker fits any set, so it is worth most as your winning move. Spending it at once won fewer of our simulated games. When using it now gets more tiles out, that play is shown as well, marked Better saved."}}, {"@type": "Question", "name": "What if there is no play?", "acceptedAnswer": {"@type": "Answer", "text": "Then draw a tile. The solver lists the tiles that would let you play."}}, {"@type": "Question", "name": "Which rules does it use?", "acceptedAnswer": {"@type": "Answer", "text": "Runs of three or more in one colour, groups of three or four different colours, a first play of 30 points from your own rack, two copies of each tile and two jokers. A run cannot go from 13 round to 1."}}, {"@type": "Question", "name": "Are my tiles sent anywhere?", "acceptedAnswer": {"@type": "Answer", "text": "No. The solver runs on your device, and the tiles you enter are saved only in your browser."}}]}]</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="solver-page">
-<div class="top"><a class="home" href="index.html"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 5l12 9h10L41 5l1 22L24 45 6 27z" fill="#e8762c"/><path d="M29 14L41 5l1 22-18 18z" fill="#c95d1b"/><path d="M6 27l12 1 6 9 6-9 12-1-18 18z" fill="#fff3e2"/><circle cx="17" cy="23" r="2.4"/><circle cx="31" cy="23" r="2.4"/><circle cx="24" cy="38" r="3"/></svg>Rack Fox</a>
+<div class="homebar"><a class="home" href="index.html"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 5l12 9h10L41 5l1 22L24 45 6 27z" fill="#e8762c"/><path d="M29 14L41 5l1 22-18 18z" fill="#c95d1b"/><path d="M6 27l12 1 6 9 6-9 12-1-18 18z" fill="#fff3e2"/><circle cx="17" cy="23" r="2.4"/><circle cx="31" cy="23" r="2.4"/><circle cx="24" cy="38" r="3"/></svg>Rack Fox</a></div>
+<div class="top">
 <h1>Solver for Rummikub tiles</h1>
 <p>Enter your rack and the table. See the best play, step by step.</p></div>
 <div id="sv"></div>

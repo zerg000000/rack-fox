@@ -15,13 +15,15 @@ Or open `index.html` in a browser. There is no build step and nothing to install
 - `solver.js`: "Solve my table", where you enter the tiles of a real game. It opens inside the game
   (`index.html#solver`) and has its own page for search, `solver.html`.
 - `sw.js`: lets the website version reopen without internet. Unused when opened as a file.
+- `manifest.webmanifest`, `icon*`: name and icons for the home screen.
 - `test/engine.test.js`: run with `node --test test/*.test.js`. Compares the solver with
   brute force on 250 positions, plays 25 full games, and checks the "Waiting for" draws
   against the full planner.
 
 The website is served by GitHub Pages from the `main` branch: every push updates it. If its address
 changes, update the canonical link, `og:url` and `og:image` in all three pages, and `sitemap.xml`.
-Change the name in `SAVED` (`sw.js`) when the list of files changes. Keep the answers in
+**Before every push run `node stamp.js`**: installed apps look for a new `sw.js` when they are
+reopened, and then load the new version or offer an Update button. Keep the answers in
 `guide.html` and `solver.html` the same as in their JSON-LD.
 
 Steps are ordered the way a careful player works (`order` in `engine.js`): a search over single
@@ -34,6 +36,8 @@ clip what leaves them. All motion is off when the system asks for reduced motion
 The tutorial (`TOUR` in `app.js`) runs on the real table with prepared tiles. The real game is
 set aside and restored, and nothing from the tutorial is saved. It starts by itself on a first
 visit and can be reopened from Tips.
+Each lesson says one action at a time: `cue()` looks at the table and returns the next thing to do and
+where the hand points, so it also recovers when the player does something else.
 
 Drawing asks for a second tap when the coach sees a play. Before opening that means the rack can
 reach 30. Once open, with the coach off it always asks, because asking only sometimes would give
