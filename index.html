@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Rack Fox">
 <meta property="og:title" content="Rack Fox: Tile Rummy Practice with a Coach">
 <meta property="og:description" content="Practise tile rummy alone against computer opponents. A built-in solver shows your best play, step by step. For players of Rummikub and similar games.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cpath%20d%3D%22M7%205l12%209h10L41%205l1%2022L24%2045%206%2027z%22%20fill%3D%22%23e8762c%22/%3E%3Cpath%20d%3D%22M29%2014L41%205l1%2022-18%2018z%22%20fill%3D%22%23c95d1b%22/%3E%3Cpath%20d%3D%22M6%2027l12%201%206%209%206-9%2012-1-18%2018z%22%20fill%3D%22%23fff3e2%22/%3E%3Ccircle%20cx%3D%2217%22%20cy%3D%2223%22%20r%3D%222.4%22/%3E%3Ccircle%20cx%3D%2231%22%20cy%3D%2223%22%20r%3D%222.4%22/%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%2238%22%20r%3D%223%22/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20512%20512%22%3E%3Crect%20width=%22512%22%20height=%22512%22%20rx=%22112%22%20fill=%22%230e6a70%22/%3E%3Cg%20transform=%22translate%28256%20246%29%20rotate%28-8%29%20scale%281.45%29%22%3E%3Crect%20x=%22-112%22%20y=%22-130%22%20width=%22224%22%20height=%22296%22%20rx=%2244%22%20fill=%22%23cfb98f%22/%3E%3Crect%20x=%22-112%22%20y=%22-150%22%20width=%22224%22%20height=%22296%22%20rx=%2244%22%20fill=%22%23fffaf0%22/%3E%3Cpath%20d=%22M-62%20-72L-38%20-92V38M4%20-92H60L26%20-44A40%2040%200%201%201%200%2026%22%20fill=%22none%22%20stroke=%22%23c8202f%22%20stroke-width=%2230%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3Cg%20fill=%22%23c8202f%22%3E%3Ccircle%20cy=%2298%22%20r=%2221%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -48,14 +48,17 @@
       <div id="pace" aria-hidden="true"></div>
       <div class="bar">
         <button id="clock" title="Pause or resume (P)"></button>
-        <div class="say"><p id="msg" aria-live="polite"></p><button id="plans" class="small"><span role="status"></span><b>See plans</b></button></div>
+        <div class="say"><p id="msg" aria-live="polite"></p></div>
         <button id="end" class="main"></button>
       </div>
       <div id="rack" aria-label="Your rack"></div>
       <div class="tools">
         <button id="reset"></button>
         <button id="sort"></button>
-        <button id="openCoach" class="small" aria-expanded="false"></button>
+        <div id="aid" class="small" role="group" aria-label="Coach">
+          <button id="openCoach" aria-expanded="false"></button>
+          <div class="track"><button id="aid-off" data-m="off">Off</button><button id="aid-hint" data-m="hint">Hint</button><button id="aid-full" data-m="full">Guide</button></div>
+        </div>
       </div>
     </div>
   </section>

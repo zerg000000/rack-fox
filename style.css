@@ -17,7 +17,7 @@ html{background:var(--table);-webkit-user-select:none;user-select:none;-webkit-t
 header,#tour,#tour-card,.tools{position:relative;z-index:1}#fly,#arrows{clip-path:inset(8px 0)}
 body{margin:0;background:var(--table);color:var(--on);font:16px/1.5 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
 h1,h2,h3,p,ol,ul{margin:0}.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}h2{font-size:20px;line-height:1.2}h3{font-size:18px;margin-bottom:8px}
-button,select{font:500 15px/1.2 inherit;font-family:inherit;min-height:44px;border-radius:10px;border:0;padding:0 14px;cursor:pointer;color:inherit;background:none}
+button,select{font:inherit;font-weight:500;font-size:16px;line-height:1.2;min-height:44px;border-radius:10px;border:0;padding:0 14px;cursor:pointer;color:inherit;background:none}
 button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid var(--go);outline-offset:2px}
 .main{background:var(--go);color:var(--goink);font-weight:700}
@@ -72,9 +72,9 @@ header{display:flex;gap:8px;align-items:center;padding:12px 20px 10px;position:r
 .kit{align-self:flex-start;display:flex;flex-wrap:wrap;gap:7px 3px;padding:4px 5px 6px;margin:-4px 4px -6px -3px;border-radius:10px;background:#ffffff4d}
 .tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.tools button{background:var(--ctl)}
 
-aside{background:var(--paper);color:var(--ink);padding:14px 18px 24px;overflow-y:auto}
+aside{position:relative;z-index:1;background:var(--paper);color:var(--ink);padding:14px 18px 24px;overflow-y:auto}
 .chead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
-.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg button{border-radius:0;padding:0 11px;font-size:14px}.seg .on{background:var(--ink);color:var(--paper)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg button{border-radius:0;padding:0 11px;font-size:16px}.seg .on{background:var(--ink);color:var(--paper)}
 #coach{padding-bottom:22px;margin-bottom:18px;border-bottom:1px solid var(--line)}
 #coach p+p{margin-top:8px}#coach h3{font-size:16px;margin:18px 0 6px}
 .opts{display:grid;gap:6px;margin-bottom:14px}
@@ -113,7 +113,7 @@ dialog{border:0;border-radius:16px;padding:22px;background:var(--paper);color:va
 #solve>#sv,.learn>.wrap{position:absolute;inset:var(--head) 0 0;overflow-y:auto;overscroll-behavior:contain;max-width:none;padding-inline:max(var(--side),50% - 620px)}#solve>#sv{padding-block:0}.solving #arrows{display:none}
 .sv-head{position:fixed;top:0;left:0;right:0;z-index:4;display:flex;align-items:center;justify-content:space-between;height:var(--head);padding:0 20px;background:var(--deep)}.sv-head h2{font-size:24px}#sv{max-width:1240px;margin:auto}.solving .sv-edit{min-height:calc(100dvh - var(--head))}.sv-edit{display:flex;flex-direction:column}.sv-top{scroll-margin-top:8px}.sv-set,.sv-new,.sv-rack{scroll-margin:8px 0 330px}
 #solver-new{width:100%;margin-top:12px;font-weight:500;font-size:14px}
-.sv{--t:36px}.sv p{line-height:1.35}.sv h3{margin:0 0 10px;font-size:19px}.sv-line{display:flex;align-items:center;gap:8px;margin:10px 0}.sv-line>:first-child{flex:1;font-size:15px}.sv-line>button{background:var(--table);font-size:14px}
+.sv{--t:36px}.sv p{line-height:1.35}.sv h3{margin:0 0 10px;font-size:19px}.sv-line{display:flex;align-items:center;gap:8px;margin:10px 0}.sv-line>:first-child{flex:1;font-size:15px}.sv-line>button{background:var(--table);font-size:16px}
 .sv-line .seg{border-color:#ffffff59}.sv-line .seg .on{background:var(--go);color:var(--goink);font-weight:700}
 .sv-name{display:block;font-weight:700;font-size:16px;min-height:0;padding:0;margin-bottom:8px;text-align:left}
 .sv-rack,.sv-table{border-radius:14px;padding:12px;border:2px solid transparent}.sv-rack{background:linear-gradient(var(--wood),var(--wood2));color:light-dark(#241303,#fff3e4);cursor:pointer}.sv-table{background:var(--table)}
@@ -193,7 +193,7 @@ button:not(.tile,.put,.gset,:disabled):active{transform:scale(.97)}.foe.on svg{a
 @media(prefers-reduced-motion:reduce){#arrows>path,.gset,.grow,.pulse,.foe.on svg,#clock.low,#result[open]{animation:none}}
 
 /* ---------- Phones, tablets and narrow panes: one screen, nothing behind a page scroll ---------- */
-@media(min-width:941px){.k-coach,.tools #openCoach{display:none!important}}
+@media(min-width:941px){.k-coach,#aid{display:none!important}}
 /* the four colour marks and the joker's star are drawn, so they are the same size with any font */
 .tile i,.m i{display:block;flex:none;font-size:0!important;background:currentColor!important}.tile i{width:calc(var(--t)*.23)!important;height:calc(var(--t)*.23);margin-top:2px}.m i{width:7px!important;height:7px}
 .c0 i{clip-path:circle(50%)}.c1 i{clip-path:polygon(50% -8%,108% 50%,50% 108%,-8% 50%)}.c2 i{clip-path:polygon(50% 0,106% 100%,-6% 100%)}.c3 i{clip-path:inset(6%)}.cJ i{scale:1.35;clip-path:polygon(50% 0,62% 36%,100% 36%,69% 58%,81% 95%,50% 73%,19% 95%,31% 58%,0 36%,38% 36%)}
@@ -206,12 +206,7 @@ button:not(.tile,.put,.gset,:disabled):active{transform:scale(.97)}.foe.on svg{a
   header{padding-block:8px 6px}#table{overscroll-behavior:contain;min-height:0}
   .bar{height:46px}#msg{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   #rack{max-height:min(32dvh,176px);overscroll-behavior:contain}
-  .tools{flex-wrap:nowrap}.tools button{min-width:0;flex:1 1 0;padding:0 4px;height:46px}.tools button,header button{flex-direction:column;gap:2px;font-size:12px!important;line-height:1.1!important}.tools .ico,header .ico{height:19px}header .lb i{display:none}.tools #openCoach{position:relative;touch-action:none;}
-  #openCoach::before{content:"";position:absolute;top:50%;right:12px;width:7px;height:7px;margin-top:-2px;border:solid currentColor;border-width:2px 0 0 2px;transform:rotate(45deg);opacity:.75}
-  #openCoach[data-n]::after{content:attr(data-n);position:absolute;box-sizing:border-box;top:-8px;right:-5px;min-width:22px;height:22px;padding:0 4px;border-radius:11px;background:#ff7ac0;color:#2b0718;font:700 14px/22px Figtree,sans-serif;text-align:center}
-  .tools #openCoach[data-aid=hint]{background:#11292c;color:var(--go)}.tools #openCoach[data-aid=guide]{background:var(--go);color:var(--goink)}.tools #openCoach[data-aid=back]{background:#11292c;color:var(--go);outline:2px dashed var(--go);outline-offset:-3px}#plans.bare b{display:none!important}
-  /* after a tap, the message line briefly names the new state and offers the plans */
-  .bar #plans{position:absolute;inset:0;display:block;text-align:left;padding:0;line-height:1.3;font-size:14px;font-weight:500;visibility:hidden}.bar #plans span,.bar #plans b{display:block;white-space:nowrap}.bar #plans b{text-decoration:underline;text-underline-offset:3px}.bar #plans.show{visibility:visible}.say:has(#plans.show) #msg{visibility:hidden}
+  .tools{flex-wrap:nowrap}.tools button{min-width:0;flex:1 1 0;padding:0 4px;height:46px}.tools button,header button{flex-direction:column;gap:2px;font-size:12px!important;line-height:1.1!important}.tools .ico,header .ico{height:19px}header .lb i{display:none}
 
   #shade{position:fixed;inset:0;z-index:6;background:#021b1e99;opacity:0;pointer-events:none;visibility:hidden;transition:opacity .2s,visibility .2s}
   aside{position:fixed;z-index:7;left:0;right:0;bottom:0;max-width:640px;margin:auto;max-height:78dvh;border-radius:20px 20px 0 0;padding:10px 16px calc(20px + env(safe-area-inset-bottom,0px));overscroll-behavior:contain;transform:translateY(102%);visibility:hidden;transition:transform .22s ease-out,visibility .22s}
@@ -245,7 +240,7 @@ button:not(.tile,.put,.gset,:disabled):active{transform:scale(.97)}.foe.on svg{a
   header{grid-area:1/1/2/-1;padding:5px 12px}header button{min-height:40px}#tour{grid-area:1/2;height:52px;margin-left:0}#tour-dots{display:none}#tour-card{grid-area:1/1;width:auto;min-height:52px;margin:6px 10px 0 max(12px,env(safe-area-inset-left,0px));padding:4px 6px 4px 14px;box-shadow:none}#tour-card h2{font-size:17px}#tour-card p{font-size:14px;margin:0}#tour-next{min-height:40px}
   #table{padding-inline:12px}#table .set{padding:4px 5px}.fresh{height:calc(var(--t)*1.32 + 12px)}
   .rackbox{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding:10px 12px calc(6px + env(safe-area-inset-bottom,0px))}#rack{grid-column:1/-1}
-  .bar{grid-row:2;height:40px;margin:0;gap:8px}.tools{grid-row:2;margin:0}.tools button{flex:none;min-width:62px;height:40px}.tools #openCoach{min-width:80px}#openCoach::before{right:9px}.bar button,.tools button{min-height:40px;font-size:13px;padding:0 9px}#clock{font-size:18px}#msg{font-size:13px;line-height:1.2}
+  .bar{grid-row:2;height:40px;margin:0;gap:8px}.tools{grid-row:2;margin:0}.tools button{flex:none;min-width:62px;height:40px}.bar button,.tools button{min-height:40px;font-size:13px;padding:0 9px}#clock{font-size:18px}#msg{font-size:13px;line-height:1.2}
   #rack{max-height:100px;min-height:0;padding:9px 8px 7px}aside{max-height:94dvh}
 }
 /* the screen's edges on phones: the rack runs on under the home bar, and sideways nothing hides beside the camera */
@@ -260,3 +255,30 @@ button:not(.tile,.put,.gset,:disabled):active{transform:scale(.97)}.foe.on svg{a
   header,.rackbox,#table,.sv-head,#solve>#sv,.learn>.wrap,.solver-page{padding-left:max(12px,env(safe-area-inset-left,0px))!important;padding-right:max(12px,env(safe-area-inset-right,0px))!important}
   #tour{margin-right:max(12px,env(safe-area-inset-right,0px))}
 }
+/* buttons with words and no icon: larger words, the yellow one largest. #end keeps one width for all its labels */
+.main{font-size:18px}#solver-new{font-size:16px}#end{font-size:18px;min-width:138px;padding:0 12px}
+@media(max-width:940px){.bar #end{font-size:17px;min-width:128px;padding:0 10px}}
+@media(max-width:374px){.bar #end{font-size:16px;min-width:114px;padding:0 7px}.pick{gap:4px}.pick button{font-size:14px;padding:0;letter-spacing:-.02em}.seg button{padding:0 9px;font-size:15px}}
+/* the New set box shows where chosen tiles will land. With none chosen it is out of sight, but keeps its place so nothing moves */
+.fresh.rest:not(.aim){visibility:hidden}
+#table.over{outline:2px dashed #ffffff80;outline-offset:-6px}
+.ghosty.new::before{content:"New set";position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);padding:0 9px;border-radius:11px;background:var(--go);color:var(--goink);font:700 14px/22px Figtree,sans-serif;white-space:nowrap}
+/* the coach on phones: one bar. Left, a button for the plans. Right, three places with a sliding highlight */
+@media(max-width:940px){
+.tools #reset{flex:0 0 17%}.tools #sort{flex:0 0 20.5%}
+#aid{flex:1 1 0;min-width:0;height:46px;display:flex;border-radius:10px;background:var(--ctl);touch-action:none}
+.tools #aid button{background:none;height:100%;min-width:0;min-height:0;border-radius:10px;padding:0}
+.tools #aid #openCoach{flex:0 0 52px;position:relative}#openCoach .ico{transform:translateX(-5px)}
+#openCoach::after{content:"";position:absolute;left:calc(50% + 9px);top:16px;width:6px;height:6px;border:solid;border-width:2px 0 0 2px;transform:rotate(45deg)}
+.track{flex:1;min-width:0;display:flex;position:relative;margin-right:3px;border-radius:8px;background:linear-gradient(light-dark(#4a240a2e,#0000004d) 0 0) center/100% calc(100% - 6px) no-repeat}
+.track::before{content:"";position:absolute;inset:3px auto 3px 0;width:33.334%;border-radius:8px;background:light-dark(#fff3e4,#6b5344);box-shadow:0 1px 3px #0005;transition:transform .18s ease-out,background .18s}
+.tools #aid .track button{flex:1 1 0;position:relative;flex-direction:row;gap:4px;font-size:15px!important;font-weight:600;border-radius:8px}
+.track b{font-weight:700;font-variant-numeric:tabular-nums}
+[data-aid=hint] .track::before{transform:translateX(100%);background:#ff7ac0}:is([data-aid=guide],[data-aid=back]) .track::before{transform:translateX(200%);background:var(--go)}
+[data-aid=back] .track::before{box-sizing:border-box;background:#ffd23f66;border:2px dashed;box-shadow:none}
+[data-aid=hint] #aid-hint{color:#2b0718}[data-aid=guide] #aid-full{color:var(--goink)}
+}
+@media(max-width:374px){#sort .lb{letter-spacing:-.03em}.tools #aid #openCoach{flex-basis:44px}.tools #aid .track button{font-size:13px!important;gap:3px}}
+@media(max-width:940px) and (max-height:520px){.tools #reset{flex:none;min-width:58px}.tools #sort{flex:none;min-width:70px}#aid{flex:none;width:224px;height:40px}#openCoach::after{top:13px}}
+@media(max-width:700px) and (max-height:520px){.tools :is(#reset,#sort){min-width:44px}.tools :is(#reset,#sort) .lb{display:none}#aid{width:204px}}
+@media(max-width:620px) and (max-height:520px){#aid{width:166px}.tools #aid #openCoach{flex-basis:40px}.bar{gap:6px}#clock{min-width:0;padding:0 7px}.tools :is(#reset,#sort){min-width:40px;padding:0}.tools #aid .track button{font-size:13px!important;gap:3px}.bar #end{font-size:16px;min-width:106px;padding:0 4px}}

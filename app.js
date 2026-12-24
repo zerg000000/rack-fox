@@ -22,11 +22,7 @@ const ICON = {
   reset: ['Reset turn', '<path d="M4 12a8 8 0 1 0 2.600-5.900L4 8.500M4 3.500v5h5"/>', 'Reset'],
   number: ['Set by number', '<path d="M9.500 4l-2 16M16.500 4l-2 16M4.500 9h16M3.500 15h16"/>', 'By number'],
   color: ['Set by colour', '<path d="M12 3a9 9 0 0 0 0 18c1.500 0 2.100-1 1.700-2.200-.5-1.500.4-2.800 2-2.800H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10z"/><g fill="currentColor"><circle cx="7.500" cy="12" r=".7"/><circle cx="10" cy="7.800" r=".7"/><circle cx="14.800" cy="8" r=".7"/></g>', 'By colour'],
-  coach: ['Coach: tap for hint, guide or off. Slide up for the plans', '<path d="M9 17.500c0-2-3.500-3.500-3.500-8a6.500 6.500 0 0 1 13 0c0 4.500-3.500 6-3.500 8zM9.500 21h5"/>'],
-  off: ['Coach off', '<path d="M9 17.500c0-2-3.500-3.500-3.500-8a6.500 6.500 0 0 1 13 0c0 4.500-3.500 6-3.500 8zM9.500 21h5"/>', 'Coach'],
-  back: ['Guide is waiting. Tap to bring it back', '<path d="M9 17.500c0-2-3.500-3.500-3.500-8a6.500 6.500 0 0 1 13 0c0 4.500-3.500 6-3.500 8zM9.500 21h5"/>', 'Guide'],
-  hint: ['Hint on', '<path d="M9 17.500c0-2-3.500-3.500-3.500-8a6.500 6.500 0 0 1 13 0c0 4.500-3.500 6-3.500 8zM9.500 21h5"/>', 'Hint'],
-  guide: ['Guide on', '<path d="M9 17.500c0-2-3.500-3.500-3.500-8a6.500 6.500 0 0 1 13 0c0 4.500-3.500 6-3.500 8zM9.500 21h5" fill="currentColor"/><path d="M12 .8v.4M3.500 3.500l.5.5M20.500 3.500l-.5.5M1.500 10h.5M22.500 10h-.5"/>', 'Guide'],
+  coach: ['Coach: tap or slide up to see every plan', '<path d="M9 17.500c0-2-3.500-3.500-3.500-8a6.500 6.500 0 0 1 13 0c0 4.500-3.500 6-3.500 8zM9.500 21h5"/>', 'Coach'],
   pause: ['Pause (P)', '<path d="M8 5v14M16 5v14"/>'],
   resume: ['Resume (P)', '<path d="M7 4l12 8-12 8z" fill="currentColor"/>'],
   lock: ['Has not opened yet', '<rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'],
@@ -56,11 +52,11 @@ function tableHTML(cur, turn, base) {
   const need = new Set(cur ? cur.tiles : []), lend = hint > 1 && mode === 'hint' && best() ? new Set(best().steps.flatMap(s => [...(s.home || []), ...s.from.flatMap(f => f.tiles), ...(s.type === 'add' ? s.tiles.filter(t => !s.mine.includes(t)) : [])])) : new Set();
   const grown = growing(cur), items = G.table.map((s, i) => ({ tiles: i === grown ? cur.tiles : s, i }));
   if (cur && grown < 0) items.push({ tiles: cur.tiles, ghost: true });
-  if (turn) items.push({ tiles: [], fresh: true });
+  if (turn) items.push({ tiles: [], fresh: true });         // where chosen tiles will land. In view only once some are chosen, or on an empty table
   const box = place(items);
   return `<div class="field" style="height:${box.height}px">` + items.map((it, n) => {
     const at = `style="left:${it.px}px;top:${it.py}px${it.wrap ? ';width:100%;flex-wrap:wrap' : ''}"`;
-    if (it.fresh) return `<button class="fresh${sel.size ? ' on' : ''}" ${at} data-put="new"${sel.size ? '' : ' disabled'}>New set</button>`;
+    if (it.fresh) return `<button class="fresh${sel.size ? ' on' : G.table.length ? ' rest' : ''}" ${at} data-put="new"${sel.size ? '' : ' disabled'}>New set</button>`;
     if (it.ghost) return `<button class="set gset" ${at} data-do="step" aria-label="Do step ${cur.i + 1}. ${plain(cur.text)}"><b class="tag"><u>${cur.i + 1}</u>${cur.shape === 'run' ? 'Run' : 'Group'}</b>${cur.tiles.map(ghost).join('')}</button>`;
     const i = it.i, s = G.table[i], L = R.layout(s), hit = s.filter(t => need.has(t)), rest = s.filter(t => !need.has(t)), grow = i === grown;
     const inner = grow ? cur.tiles.map(t => s.includes(t) ? tileBtn(t) : `<button class="tile g ${cls(t)}" data-g="${t}" data-do="step" aria-label="Add ${R.name(t)} here">${faceOf(t)}</button>`).join('')
@@ -190,7 +186,7 @@ function draw() {
   end.textContent = act; end.setAttribute('aria-label', act === 'End' ? 'End turn' : act.startsWith('Draw (') ? `Draw a tile, ${n} left` : act);
   end.classList.toggle('pulse', !!(turn && st.ok && (!pl || !cur)) || !!(turn && st.idle && help() === 'full' && !best()));
   end.disabled = !G.over && (!turn || !(st.ok || st.idle));
-  $('#msg').textContent = G.over || (sure ? help() !== 'off' && best() ? `You can play ${R.plural(best().played.length, 'tile')}. Tap again to draw.` : 'Tap again to draw.' : G.paused ? `Paused.${turn ? ' Tiles still move.' : ''}` : !turn ? `${G.ps[G.turn].name} is thinking.` : cur ? `Step ${cur.i + 1} of ${cur.of}: ${cur.type === 'add' ? 'fill the gap' : 'lay the set'}` : st.ok ? `${R.plural(st.played.length, 'tile')} down, all legal` : st.idle ? (help() === 'full' && !best() ? `Best move: ${G.pool.length ? 'draw' : 'pass'}` : 'Your turn: tap or drag') : st.reason);
+  $('#msg').textContent = G.over || (sure ? help() !== 'off' && best() ? `You can play ${R.plural(best().played.length, 'tile')}. Tap again to draw.` : 'Tap again to draw.' : G.paused ? `Paused.${turn ? ' Tiles still move.' : ''}` : !turn ? `${G.ps[G.turn].name} is thinking.` : cur ? `Step ${cur.i + 1} of ${cur.of}: ${cur.type === 'add' ? 'fill the gap' : 'lay the set'}` : st.ok ? `${R.plural(st.played.length, 'tile')} down, all legal` : st.idle ? ((help() === 'full' || small() && help() === 'hint') && !best() ? `Best move: ${G.pool.length ? 'draw' : 'pass'}` : small() && hot.size ? `Play the ${hot.size === 1 ? '' : hot.size + ' '}pink ${hot.size === 1 ? 'tile' : 'tiles'}` : 'Your turn: tap or drag') : st.reason);
   $('#reset').disabled = !turn || st.idle;
   face('#sort', sortBy === 'color' ? 'number' : 'color');   // shows what a press does
   $('.rackbox').classList.toggle('paused', G.paused); $('#clock').disabled = !!G.over; $('#clock').setAttribute('aria-label', G.paused ? 'Resume the clock' : 'Pause the clock');
@@ -209,7 +205,7 @@ function draw() {
   let ani; for (const [e, x, y] of slides) ani = e.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: getComputedStyle(e).transform }], { duration: 220, easing: 'ease-out' });
   fly(flights); ani?.finished?.then(arrows, () => {});
   if (focus) $(`.tile[data-id="${focus}"]`)?.focus({ preventScroll: true });
-  coachButton(); pace(); clock(); coach(); save(); if (tour) tourCheck();
+  aidBar(); pace(); clock(); coach(); save(); if (tour) tourCheck();
 }
 
 function clock() {
@@ -495,8 +491,8 @@ const TOUR = () => {
     lesson({ goal: [o(7), o(8), o(9)], rack: [o(7), o(8), r(2), k(12)], table: [[r(9), b(9), o(9), k(9)], tens], open: true, tap: n => n.length === 3 ? 'Tap your orange 7 and 8.' : n.includes(o(9)) && n.length === 1 ? 'Four 9s can spare one. Tap the orange 9.' : 'Now tap the other one.', done: 'You borrowed a tile', ok: 'Any table tile can move, if every set stays legal.' }),
     { t: 'Draw', rack: [r(2), b(4), k(12)], table: [[r(9), b(9), k(9)], tens], open: true, end: true, cue: () => ({ say: 'Nothing fits here. Tap <b>Draw</b>.', to: '#end' }), done: 'Turn over', ok: 'You got one new tile. That is normal, about every second turn.' },
     { t: 'Coach', coach: true, rack: [r(7), o(3), k(12)], table: [[r(4), r(5), r(6)], tens], open: true, when: () => small() ? aid() !== 'off' : !!plan(),
-      cue: () => small() ? { say: 'Stuck? Tap the <b>light bulb</b>.', to: '#openCoach' } : { say: 'Stuck? Press <b>Show on table</b>.', to: '[data-do=guide]' },
-      done: 'That is your coach', get ok() { return small() ? 'Tap again for arrows. Slide up for every plan.' : 'Follow the arrows, or play your own way.'; } }
+      cue: () => small() ? { say: 'Stuck? Tap <b>Hint</b>.', to: '#aid-hint' } : { say: 'Stuck? Press <b>Show on table</b>.', to: '[data-do=guide]' },
+      done: 'That is your coach', get ok() { return small() ? 'Pink means play. Guide shows where.' : 'Follow the arrows, or play your own way.'; } }
   ];
 };
 function startTour() {
@@ -510,7 +506,7 @@ function startTour() {
 const clean = () => { rackTurn = ''; $('#rack').innerHTML = $('#table').innerHTML = ''; };   // a new scene appears at once, nothing slides over from the last
 function endTour() {
   const b = tour.back; tour = null; toured = b.toured = true; document.body.classList.remove('touring', 'ask'); point();
-  $('#openCoach').disabled = false; $('#openCoach').classList.remove('pulse');
+  document.querySelectorAll('#aid button').forEach(b => b.disabled = false);
   job++; waitingFor = null; started = false; moved = new Set(); clean(); start(b);
 }
 function tourNext() {
@@ -537,7 +533,7 @@ function tourCheck() {
     if (!n.hidden) n.focus({ preventScroll: true });
   }
   document.querySelectorAll('.aim').forEach(e => e.classList.remove('aim')); if (c) $(c.to)?.classList.add('aim');
-  $('#end').disabled = c?.to !== '#end'; $('#end').classList.remove('pulse'); $('#openCoach').disabled = !s.coach;
+  $('#end').disabled = c?.to !== '#end'; $('#end').classList.remove('pulse'); document.querySelectorAll('#aid button').forEach(b => b.disabled = !s.coach);
   point(260);
 }
 /* The hand: taps on its target, or carries on from one place to another. It leaves while a finger is down. */
@@ -616,7 +612,7 @@ document.addEventListener('pointermove', e => {
     lift(e.clientX, e.clientY);
   }
   drag.el.style.left = e.clientX + 'px'; drag.el.style.top = e.clientY + 'px';
-  unmark(); const z = zone(e); if (z && z.id !== 'table') z.classList.add('over');
+  unmark(); const z = zone(e); z?.classList.add('over'); drag.el.classList.toggle('new', z?.id === 'table' && myTurn());
 });
 document.addEventListener('touchmove', e => { if (drag?.el) e.preventDefault(); }, { passive: false });
 document.addEventListener('contextmenu', e => { if (e.target.closest('.tile')) e.preventDefault(); });
@@ -639,7 +635,7 @@ document.addEventListener('pointerup', e => {
 document.addEventListener('pointercancel', () => { if (!drag) return; clearTimeout(drag.hold); const had = drag.el; had?.remove(); drag = null; if (had) { unmark(); draw(); } });
 function assist(m) { mode = m; if (small()) { guide = m === 'full'; away = false; hint = m === 'hint' ? 1 : 0; } draw(); }
 document.addEventListener('click', e => {
-  if (skip) return;
+  if (skip || slid) return;
   const b = e.target.closest('button');
   if (sure && b?.id !== 'end') { unsure(); if (!b) draw(); }
   if (!b && sel.size && myTurn()) {                // tap a set, the bare table or the rack to put the chosen tiles there
@@ -663,48 +659,38 @@ let wide = ''; const size = () => innerWidth + 'x' + (innerWidth <= 940 ? innerH
 const PANEL = { coach: ['coaching', 'aside', '#shutCoach', '#openCoach'], tips: ['tips', '.learn', '#shutTips', '#tips'], solve: ['solving', '#solve', '#shutSolve', '#solver'] };
 const panel = name => {
   const was = Object.keys(PANEL).find(k => k !== 'coach' && document.body.classList.contains(PANEL[k][0]));
-  $('#plans').classList.remove('show');
   for (const k in PANEL) { const [c, , , b] = PANEL[k]; document.body.classList.toggle(c, k === name); $(b).setAttribute('aria-expanded', k === name); }
   if (name) { const box = $(PANEL[name][1]); box.scrollTop = box.lastElementChild.scrollTop = 0; $(PANEL[name][2]).focus({ preventScroll: true }); if (name === 'solve') solver.show(); }
   else if (was) $(PANEL[was][3]).focus({ preventScroll: true });
   if (name !== 'solve' && location.hash === '#solver') history.replaceState(null, '', location.pathname + location.search);
 };
 const openSolver = () => { if ($('#setup').open) $('#setup').close(); panel('solve'); };
-/* The coach button on phones: a tap steps through off, hint and guide; sliding up pulls the sheet */
+/* The coach on phones: one button for the plans, and three places to choose from, off, hint and guide.
+   The colour of the chosen place is the colour its help has on the tiles. */
 const aid = () => help() === 'hint' ? 'hint' : help() === 'full' && guide ? away ? 'back' : 'guide' : 'off';
-function coachButton() {
-  const b = $('#openCoach'), k = aid(); face('#openCoach', k); b.dataset.aid = k;
+face('#openCoach', 'coach');
+function aidBar() {
+  const k = aid(), top = best(), left = top ? top.played.filter(t => me().rack.includes(t)).length : 0;
+  $('#aid').dataset.aid = k;                       // 'back': the player left the guide's path, and Guide brings it back
   // hint: how many of the best play's tiles are still on the rack; 0 = nothing to play, so draw
-  const top = best(), left = top ? top.played.filter(t => me().rack.includes(t)).length : 0;
   const n = k === 'hint' && myTurn() ? top && !left ? '✓' : String(left) : '';
-  if (n) b.dataset.n = n; else delete b.dataset.n;
-  b.setAttribute('aria-label', `${ICON[k][0]}${n === '✓' ? ', all played' : n ? `, ${R.plural(left, 'tile')} to play` : ''}. Press to change, up arrow to see the plans`);
+  $('#aid-hint').innerHTML = 'Hint' + (n && `<b>${n}</b>`);
+  $('#aid-hint').setAttribute('aria-label', 'Hint' + (n === '✓' ? ', all played' : n ? `, ${R.plural(left, 'tile')} to play` : ''));
+  $('#aid-full').setAttribute('aria-label', k === 'back' ? 'Guide is waiting. Press to bring it back' : 'Guide');
+  document.querySelectorAll('#aid [data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === (k === 'off' || k === 'hint' ? k : 'full')));
 }
-let bubbleOff = 0;
-function bubble() {
-  const el = $('#plans');
-  el.querySelector('span').textContent = ICON[aid()][0];
-  el.classList.toggle('bare', aid() === 'off'); el.classList.add('show'); clearTimeout(bubbleOff); bubbleOff = setTimeout(() => el.classList.remove('show'), 3500);
-}
-$('#openCoach').onclick = () => {
-  if (slid) return; if (G.over) return panel('coach');
-  const k = { off: 'hint', hint: 'guide', guide: 'off', back: 'guide' }[aid()];   // after going your own way, one tap brings the guide back
-  away = false; guide = k === 'guide'; mode = k === 'guide' ? 'full' : k; hint = k === 'hint' ? 1 : 0;
-  draw(); bubble();
-};
-$('#openCoach').addEventListener('keydown', e => { if (e.key === 'ArrowUp') { e.preventDefault(); panel('coach'); } });
-$('#plans').onclick = () => panel('coach');
+$('#openCoach').onclick = () => { if (!slid) panel('coach'); };
 /* Drag the sheet: up from the button to open, down from its header to close */
 let slide = null, slid = false;
 const sheet = $('aside'), shade = $('#shade');
 function grab(e, opening) {
   if (!small() || e.button || !e.isPrimary || e.target.closest('.chead button')) return;
   slide = { opening, y: e.clientY, last: e.clientY, at: performance.now(), v: 0, h: sheet.offsetHeight, on: false }; slid = false;
-  e.currentTarget.setPointerCapture(e.pointerId);
+  (e.target.closest('button') || e.currentTarget).setPointerCapture(e.pointerId);   // the pressed button itself, or it would lose its click
 }
 function pull(e) {
   if (!slide) return; const s = slide, now = performance.now();
-  if (!s.on) { if (Math.abs(e.clientY - s.y) < 8) return; s.on = slid = true; if (s.opening) sheet.scrollTop = 0; $('#plans').classList.remove('show'); sheet.style.visibility = 'visible'; sheet.style.transition = shade.style.transition = 'none'; }
+  if (!s.on) { if (Math.abs(e.clientY - s.y) < 8) return; s.on = slid = true; if (s.opening) sheet.scrollTop = 0; sheet.style.visibility = 'visible'; sheet.style.transition = shade.style.transition = 'none'; }
   s.v = (e.clientY - s.last) / Math.max(1, now - s.at); s.last = e.clientY; s.at = now;
   s.pos = Math.min(s.h, Math.max(0, s.opening ? e.clientY - (innerHeight - s.h) : e.clientY - s.y));
   sheet.style.transform = `translateY(${s.pos}px)`; shade.style.visibility = 'visible'; shade.style.opacity = 1 - s.pos / s.h;
@@ -716,7 +702,7 @@ function drop(e) {
   // a flick decides by direction, a slow drag by where it stops
   panel(cancel ? (s.opening ? '' : 'coach') : (Math.abs(s.v) > .35 ? s.v < 0 : s.pos < s.h * (s.opening ? .72 : .3)) ? 'coach' : '');
 }
-for (const [q, opening] of [['#openCoach', true], ['.chead', false]]) { const el = $(q); el.addEventListener('pointerdown', e => grab(e, opening)); el.addEventListener('pointermove', pull); el.addEventListener('pointerup', drop); el.addEventListener('pointercancel', drop); }
+for (const [q, opening] of [['#aid', true], ['.chead', false]]) { const el = $(q); el.addEventListener('pointerdown', e => grab(e, opening)); el.addEventListener('pointermove', pull); el.addEventListener('pointerup', drop); el.addEventListener('pointercancel', drop); }
 const solver = RackSolver($('#sv'));
 for (const q of ['#solver', '#solver-new', '#solver-tips']) $(q).onclick = openSolver;
 addEventListener('hashchange', () => { if (location.hash === '#solver') openSolver(); });
