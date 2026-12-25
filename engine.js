@@ -453,33 +453,6 @@ function applySteps(table, rack, steps, k = steps.length) {
   return { table: t.filter(s => s.length).map(s => layout(s).order), rack: r };
 }
 
-/* ---------- What the tiles you keep are waiting for ---------- */
-function waits(table, rack, keep = rack) {
-  const seen = {}; [...table.flat(), ...rack].forEach(i => { const k = kind(i); seen[k] = (seen[k] || 0) + 1; });
-  const K = sortTiles(keep.filter(i => !isJ(i))), out = [];
-  K.forEach((a, i) => K.slice(i + 1).forEach(b => {
-    let miss = []; const id = (c, n) => c * 26 + n - 1, d = num(b) - num(a);
-    if (!d && col(a) !== col(b)) miss = [0, 1, 2, 3].filter(c => c !== col(a) && c !== col(b)).map(c => id(c, num(a)));
-    else if (col(a) === col(b) && d === 1) miss = [num(a) - 1, num(b) + 1].filter(n => n > 0 && n < 14).map(n => id(col(a), n));
-    else if (col(a) === col(b) && d === 2) miss = [id(col(a), num(a) + 1)];
-    miss = miss.map(t => ({ id: t, left: 2 - (seen[kind(t)] || 0) })).filter(m => m.left > 0);
-    if (miss.length) out.push({ ids: [a, b], miss, n: sum(miss, m => m.left) });
-  }));
-  return out.sort((a, b) => b.n - a.n);
-}
-
-/* How many different three-tile sets a tile can still join, using tiles you hold or have
-   not seen. A middle number starts at 6 (three runs, three groups), a 1 or 13 at 4. */
-function ways(table, rack, id) {
-  const seen = {}; for (const i of [...table.flat(), ...rack]) { const k = kind(i); seen[k] = (seen[k] || 0) + 1; }
-  const mine = new Set(rack.map(kind)), c = col(id), n = num(id);
-  const can = (cc, nn) => nn > 0 && nn < 14 && (mine.has(cc * 13 + nn) || (seen[cc * 13 + nn] || 0) < 2);
-  let w = 0;
-  for (let a = n - 2; a <= n; a++) if ([a, a + 1, a + 2].every(x => x === n || can(c, x))) w++;
-  const o = [0, 1, 2, 3].filter(x => x !== c && can(x, n)).length;
-  return w + o * (o - 1) / 2;
-}
-
 /* Which draw would help most? Tries every unseen tile: before opening, does it reach 30?
    After, how many tiles now stuck on the rack would it let out, table included? */
 function draws(table, rack, opened) {
@@ -534,6 +507,6 @@ function deck(rnd = Math.random) {
   return d;
 }
 
-const api = {  COLORS, isJ, col, num, kind, points, name, sum, tok, plural, layout, sortTiles, rackSets, solve, solveCalm, plans, explain, applySteps, waits, draws, ways, check, npcPlan, deck, openingSets };
+const api = {  COLORS, isJ, col, num, kind, points, name, sum, tok, plural, layout, sortTiles, rackSets, solve, solveCalm, plans, explain, applySteps, draws, check, npcPlan, deck, openingSets };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Rummi = api;
 })(typeof self !== 'undefined' ? self : this);

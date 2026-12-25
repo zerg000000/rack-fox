@@ -55,7 +55,7 @@ test('full games: plans are legal, steps reach them, no tile is lost', () => {
       const p = ps[i], t0 = performance.now();
       const list = R.plans(table, p.rack, p.open, ps.some(q => q !== p && q.rack.length < 4));
       slow = Math.max(slow, performance.now() - t0);
-      assert(list.filter(x => x.best).length <= 1); R.waits(table, p.rack);
+      assert(list.filter(x => x.best).length <= 1);
       for (const pl of list) {
         tiers[pl.tier] = (tiers[pl.tier] || 0) + 1;
         const r = R.applySteps(table, p.rack, pl.steps), key = a => a.map(s => [...s].sort((x, y) => x - y).join()).sort().join('|');
@@ -85,14 +85,6 @@ test('rack arranging: complete sets first, every tile kept', () => {
     assert(k.sets.every(s => R.layout(s).ok));
     assert.deepEqual([...k.sets.flat(), ...k.rest].sort(), [...r].sort());
   }
-});
-
-test('ways a kept tile can still join a set', () => {
-  assert.equal(R.ways([], [t('r', 7)], t('r', 7)), 6);
-  assert.equal(R.ways([], [t('r', 1)], t('r', 1)), 4);
-  assert.equal(R.ways([], [t('r', 12)], t('r', 12)), 5);
-  // both copies of red 8 are on the table: only 5-6-7 is left as a run
-  assert.equal(R.ways([[t('r', 8), t('b', 8), t('k', 8)], [t('r', 8, 1), t('b', 8, 1), t('o', 8)]], [t('r', 7)], t('r', 7)), 4);
 });
 
 test('a step builds on the closest existing set', () => {

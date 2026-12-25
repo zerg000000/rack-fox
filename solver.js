@@ -72,7 +72,7 @@ function result() {
   }
   return `<div class="sv-top sv-answer"><div>
     <h3 role="status">${p.wins ? 'You can win now' : `Play ${R.plural(p.played.length, 'tile')}`}</h3>
-    <div class="opts">${list.map((o, i) => `<button class="opt${i === pick ? ' on' : ''}" data-sv="pick" data-i="${i}" aria-pressed="${i === pick}"><b>${o.spends ? 'Use the joker' : o.title}${o.best ? '<mark>Best</mark>' : o.spends ? '<mark class="no">Better saved</mark>' : ''}</b><em>${o.played.length}</em><span class="t">${R.sortTiles(o.played).map(mini).join('')}</span></button>`).join('')}</div>
+    ${list.length > 1 ? Tiles.tabs(list, pick, i => `data-sv="pick" data-i="${i}"`, list.findIndex(o => o.best), 'Best') : ''}${Tiles.chosen(p)}
     <ol class="steps">${p.steps.map((x, i) => strip(x, i)).join('')}</ol></div>
     <div><h3>The table after your play</h3><div class="sv-after">${p.sets.map(x => `<span>${R.layout(x).order.map(t => mini(t).replace('class="m', hit.has(t) ? 'class="m up' : 'class="m')).join('')}</span>`).join('')}</div>
     <h3>Left on your rack</h3><p>${p.left.length ? R.sortTiles(p.left).map(mini).join('') : 'Nothing. You win.'}</p>

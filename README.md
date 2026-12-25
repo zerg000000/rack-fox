@@ -17,7 +17,7 @@ Or open `index.html` in a browser. There is no build step and nothing to install
 - `sw.js`: lets the website version reopen without internet. Unused when opened as a file.
 - `manifest.webmanifest`, `icon*`: name and icons for the home screen.
 - `test/engine.test.js`: run with `node --test test/*.test.js`. Compares the solver with
-  brute force on 250 positions, plays 25 full games, and checks the "Waiting for" draws
+  brute force on 250 positions, plays 25 full games, and checks the solver's "waiting for" draws
   against the full planner.
 
 The website is served by GitHub Pages from the `main` branch: every push updates it. If its address
@@ -50,3 +50,5 @@ Looking several rounds ahead was also tried and removed: it won no more games.
 Holding rules, each played about 5,500 two-player games against the current coach (margin 1.3):
 spend the joker at once 47.4%, spend it when it frees two more tiles 47.6%, prefer to keep
 middle numbers 49.7%, wait instead of playing one tile 49.6%. Only the joker rule matters.
+So the coach panel gives no holding or waiting advice beyond the joker. It names the idea behind the
+play instead (`trick()` in `app.js`), which is what a player can use again.
