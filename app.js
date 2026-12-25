@@ -1,6 +1,6 @@
 {
 const R = Rummi, $ = s => document.querySelector(s), KEY = 'rummi-practice-1';
-const { label, cls, mini, rich, faceOf, plain, strip } = Tiles, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const { label, cls, mini, mark, rich, faceOf, plain, strip } = Tiles, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const CAST = [
   { n: 'Pebble', l: 'easy' }, { n: 'Juno', l: 'medium' }, { n: 'Atlas', l: 'hard' }
 ];
@@ -9,6 +9,8 @@ const FACE = {
   Juno: '<path d="M7 5l12 9h10L41 5l1 22L24 45 6 27z" fill="#e8762c"/><path d="M29 14L41 5l1 22-18 18z" fill="#c95d1b"/><path d="M6 27l12 1 6 9 6-9 12-1-18 18z" fill="#fff3e2"/><circle cx="17" cy="23" r="2.4"/><circle cx="31" cy="23" r="2.4"/><circle cx="24" cy="38" r="3"/>',
   Atlas: '<path d="M7 6l9 5h16l9-5v20a17 19 0 0 1-34 0z" fill="#7b5ea7"/><path d="M41 6v20a17 19 0 0 1-17 19V11h8z" fill="#62488c"/><circle cx="16" cy="22" r="8.5" fill="#fff"/><circle cx="32" cy="22" r="8.5" fill="#fff"/><circle cx="17" cy="22" r="4"/><circle cx="31" cy="22" r="4"/><path d="M20 28h8l-4 7z" fill="#ffc23f"/>'
 };
+const PERSON = '<circle cx="24" cy="24" r="20" fill="#ffd23f"/><circle cx="24" cy="19" r="7" fill="#7a5200"/><path d="M10 38a14 12 0 0 1 28 0 20 20 0 0 1-28 0z" fill="#7a5200"/>';
+const portrait = who => `<svg viewBox="0 0 48 48" aria-hidden="true">${FACE[who] || PERSON}</svg>`;
 // guide: draw the plan on the table. away: the player went their own way this turn.
 let guide = false, away = false, manual = [], placed = new Set();
 let rackTurn = '', dropAt = null, freshAt = null;
@@ -36,7 +38,7 @@ for (const [q, k] of [['#reset', 'reset'], ['#tips', 'tips'], ['#new', 'fresh'],
 $('#legend').innerHTML = ['reset', 'number', 'color', 'coach', 'pause', 'lock', 'tips', 'solve', 'fresh'].map(k => `<li class="k-${k}">${icon(k)}${ICON[k][0].replace(' (P)', '')}</li>`).join('');
 
 /* ---------- drawing ---------- */
-const mmss = s => s >= 60 ? `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}` : `0:${String(Math.max(0, s)).padStart(2, '0')}`;
+const mmss = s => { s = Math.max(0, s); return `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; };
 const best = () => list.find(p => p.best);
 const small = () => innerWidth <= 940;
 // On phones there is no side panel, so "guide" without the drawing on the table is simply off
@@ -167,7 +169,7 @@ function draw() {
   const old = new Map(), focus = document.activeElement?.dataset?.id;
   if (!calm) document.querySelectorAll('.tile[data-id]').forEach(e => old.set(e.dataset.id, e.getBoundingClientRect()));
   const base = new Set(G.base.rack), st = R.check(G.base, G.table, me().rack, me().open), turn = myTurn(), cur = current(), pl = plan();
-  $('#foes').innerHTML = G.ps.slice(1).map((p, i) => `<div class="foe${G.turn === i + 1 && !G.over ? ' on' : ''}${p.rack.length <= 3 ? ' low' : ''}"><svg viewBox="0 0 48 48" aria-hidden="true">${FACE[p.name]}</svg><div><b>${p.name}</b><span>${p.rack.length}<s> ${p.rack.length === 1 ? 'tile' : 'tiles'}</s><i>, ${p.level}${p.open ? '' : ', not open'}</i>${p.open ? '' : `<u title="Not open yet">${icon('lock')}</u>`}</span></div></div>`).join('');
+  $('#foes').innerHTML = G.ps.slice(1).map((p, i) => `<div class="foe${G.turn === i + 1 && !G.over ? ' on' : ''}${p.rack.length <= 3 ? ' low' : ''}">${portrait(p.name)}<div><b>${p.name}</b><span>${p.rack.length}<s> ${p.rack.length === 1 ? 'tile' : 'tiles'}</s><i>, ${p.level}${p.open ? '' : ', not open'}</i>${p.open ? '' : `<u title="Not open yet">${icon('lock')}</u>`}</span></div></div>`).join('');
   $('#table').innerHTML = (G.table.length ? '' : `<p class="empty">${me().open ? 'The table is empty.' : 'Open with sets from your rack worth 30 or more.'}</p>`)
     + tableHTML(cur, turn, base);
   const hot = turn && mode === 'hint' && best() ? new Set(best().played) : new Set(), at = new Map();
@@ -228,8 +230,8 @@ function progress(p) {                            // steps already visible on th
   let have = G.table.map(faces);
   if (have.slice().sort().join('|') === p.sets.map(faces).sort().join('|')) return p.steps.map(() => true);
   // table sets still exactly as they were are nobody's progress, even if a twin of them is planned
-  const old = new Set(G.base.table.map(s => [...s].sort().join()));
-  have = G.table.filter(s => !old.has([...s].sort().join())).map(faces);
+  const old = new Set(G.base.table.map(R.setKey));
+  have = G.table.filter(s => !old.has(R.setKey(s))).map(faces);
   // one set can grow over several steps: find how far each has come
   const far = {};
   p.steps.forEach((s, i) => { if (s.site in far) return; far[s.site] = -1;
@@ -253,7 +255,7 @@ let lastAdvice = -2;
    Which tiles to hold or hope for is left out: in test games only saving the joker mattered (README). */
 function trick(p) {
   const legal = f => f.rest.length && R.layout(f.rest).ok, group = f => R.layout(f.all).type === 'group';
-  const show = (ids, up) => `<span>${ids.map(t => mini(t).replace('class="m', up.includes(t) ? 'class="m up' : 'class="m')).join('')}</span>`;
+  const show = (ids, up) => `<span>${ids.map(t => up.includes(t) ? mark(t, 'up') : mini(t)).join('')}</span>`;
   const takes = p.steps.flatMap(s => s.from), fed = p.steps.flatMap((s, i) => s.type !== 'add' ? [] : p.steps.slice(i + 1).flatMap(x => x.from).filter(f => legal(f) && s.mine.some(t => f.rest.includes(t))))[0];
   if (fed) return ['Add a tile first, and the set can spare another.', show(fed.all, fed.tiles)];
   const four = takes.find(f => legal(f) && group(f)); if (four) return ['A group of four can spare any one tile.', show(four.all, four.tiles)];
@@ -308,10 +310,9 @@ function coachHTML() {
 
 /* The history: who, what they did, the tiles. Open a row for the steps. */
 function log(text, detail, more = {}) { G.log.unshift({ text, detail: detail || '', k: (G.log[0]?.k || 0) + 1, ...more }); G.log.length = Math.min(G.log.length, 40); drawLog(); }
-const PERSON = '<circle cx="24" cy="24" r="20" fill="#ffd23f"/><circle cx="24" cy="19" r="7" fill="#7a5200"/><path d="M10 38a14 12 0 0 1 28 0 20 20 0 0 1-28 0z" fill="#7a5200"/>';
 function drawLog() {
   const open = new Set([...document.querySelectorAll('#log details[open]')].map(d => d.dataset.k));
-  const face = l => { const who = l.who || Object.keys(FACE).find(n => l.text.startsWith(n)) || 'You'; return `<svg viewBox="0 0 48 48" aria-hidden="true">${FACE[who] || PERSON}</svg>`; };
+  const face = l => portrait(l.who || Object.keys(FACE).find(n => l.text.startsWith(n)));
   const row = l => `${face(l)}<div><b>${rich(l.text)}</b>${l.note ? `<small class="${l.good ? 'good' : ''}">${l.note}</small>` : ''}${l.tiles ? `<span>${l.tiles.map(mini).join('')}</span>` : ''}</div>`;
   $('#log').innerHTML = G.log.map(l => `<li class="${l.tiles ? 'played' : ''}${l.end ? ' end' : ''}">${l.detail ? `<details data-k="${l.k}"${open.has(String(l.k)) ? ' open' : ''}><summary>${row(l)}</summary><div class="more">${rich(l.detail)}</div></details>` : `<div class="line">${row(l)}</div>`}</li>`).join('') || '<li class="none">No turns yet.</li>';
   const l = G.log[0]; $('#latest').innerHTML = l ? face(l) + `<span>${rich(l.text)}</span>` : '<span>No turns yet</span>';
@@ -423,7 +424,6 @@ function endTurn(timeout) {
   }
   next();
 }
-const tokens = ids => R.tok(R.sortTiles(ids));
 /* An opponent's turn is also the player's time to think, so it goes at the pace of a person at a table:
    a look at the rack, then one tile after another, with a breath between sets. A turn takes a third of
    the player's own time at most, and never over 20 seconds. */
@@ -456,17 +456,18 @@ function npc() {
   }, beat(shots[n], n) * pace);
   lay(0);
 }
+const rackPoints = () => G.ps.map(p => p.rack.reduce((a, t) => a + R.points(t), 0));
 /* The result: winner first, points, what was left on each rack, and how your turns compared with the coach */
 function result(big) {
-  const pts = G.ps.map(p => p.rack.reduce((a, t) => a + R.points(t), 0)), w = G.won, total = pts.reduce((a, x) => a + x, 0) - pts[w] * G.ps.length;
-  const face = i => `<svg viewBox="0 0 48 48" aria-hidden="true">${FACE[G.ps[i].name] || PERSON}</svg>`, pc = G.stat.max ? Math.min(100, Math.round(G.stat.got / G.stat.max * 100)) : 100;
+  const pts = rackPoints(), w = G.won, total = pts.reduce((a, x) => a + x, 0) - pts[w] * G.ps.length;
+  const face = i => portrait(G.ps[i].name), pc = G.stat.max ? Math.min(100, Math.round(G.stat.got / G.stat.max * 100)) : 100;
   const order = G.ps.map((_, i) => i).sort((a, b) => (b === w) - (a === w) || pts[a] - pts[b]);
   return `<div class="won">${big ? face(w) : ''}<h2${big ? ' id="res-t"' : ''}>${G.over.replace(/\.$/, '')}</h2></div><ul class="ranks">${order.map(i => `<li class="${i === w ? 'first' : ''}">${face(i)}<div><b>${i ? G.ps[i].name : 'You'}</b><span>${G.ps[i].rack.length ? R.sortTiles(G.ps[i].rack).map(mini).join('') : 'Empty rack'}</span></div><strong>${i === w ? '+' + total : pts[w] - pts[i]}</strong></li>`).join('')}</ul>`
     + `<p class="versus">You played <b>${pc}%</b> of the tiles the coach would have</p><div class="meter"><i style="width:${pc}%"></i></div>`;
 }
 function finish(w) {
   hurry = false;
-  const pts = G.ps.map(p => p.rack.reduce((a, t) => a + R.points(t), 0));
+  const pts = rackPoints();
   if (w < 0) w = pts.indexOf(Math.min(...pts));
   G.over = `${w ? G.ps[w].name + ' wins' : 'You win'}${G.ps[w].rack.length ? ' with the lowest rack' : ''}.`;
   G.won = w; log(G.over, '', { who: G.ps[w].name, end: true }); draw(); panel('');
@@ -476,14 +477,17 @@ function finish(w) {
 
 /* ---------- start, save, resume ---------- */
 const castOf = (n, l) => n === 1 ? [CAST[l === 'mixed' ? 1 : ['easy', 'medium', 'hard'].indexOf(l)]] : n === 2 ? [CAST[1], CAST[2]] : CAST;
+const newGame = (ps, table, pool, left) => ({ ps, table, pool, turn: 0, pass: 0, log: [], left, over: '', score: '', paused: false, stat: { got: 0, max: 0 } });
+const clean = () => { rackTurn = ''; $('#rack').innerHTML = $('#table').innerHTML = ''; };   // a new scene appears at once, nothing slides over from the last
+const wipe = () => { job++; waitingFor = null; busy = hurry = false; started = false; moved = new Set(); clean(); };   // forget the running turn and its timers
 function deal() {
   panel(''); if ($('#result').open) $('#result').close();
-  job++; waitingFor = null; busy = hurry = false; started = false; moved = new Set(); clean();
+  wipe();
   const d = R.deck(), cast = castOf(cfg.n, cfg.l);
   const ps = [{ name: 'You' }, ...cast.map(c => ({ name: c.n, level: cfg.l === 'mixed' ? c.l : cfg.l }))];
   ps.forEach(p => { p.rack = d.splice(0, 14); p.open = false; });
   sortBy ||= 'color'; ps[0].rack = arrange(ps[0].rack);
-  G = { ps, table: [], pool: d, turn: 0, pass: 0, log: [], left: cfg.t, over: '', score: '', paused: false, stat: { got: 0, max: 0 } };
+  G = newGame(ps, [], d, cfg.t);
   drawLog(); routine(); begin();
   if (!calm) document.querySelectorAll('#rack .tile').forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 200, delay: i * 25, easing: 'ease-out', fill: 'backwards' }));
 }
@@ -539,11 +543,10 @@ function startTour() {
   tour = { back, steps: TOUR(), i: -1 }; cfg = { n: 1, l: 'easy', t: 0 }; mode = 'off'; guide = false; sortBy = 'color';
   document.body.classList.add('touring'); $('#tour-card').dataset.k = ''; tourNext();
 }
-const clean = () => { rackTurn = ''; $('#rack').innerHTML = $('#table').innerHTML = ''; };   // a new scene appears at once, nothing slides over from the last
 function endTour() {
   const b = tour.back; tour = null; toured = b.toured = true; document.body.classList.remove('touring', 'ask'); point();
   document.querySelectorAll('#aid button').forEach(b => b.disabled = false);
-  job++; waitingFor = null; busy = hurry = false; started = false; moved = new Set(); clean(); start(b);
+  wipe(); start(b);
 }
 function tourNext() {
   if (++tour.i >= tour.steps.length) return endTour();
@@ -552,7 +555,7 @@ function tourNext() {
   unfold(false); if (s.coach) { mode = small() ? 'off' : 'full'; guide = false; }
   if (!s.keep) {
     const used = new Set([...s.rack, ...s.table.flat()]), pool = R.deck().filter(t => !used.has(t));
-    moved = new Set(); G = { ps: [{ name: 'You', rack: s.rack.slice(), open: !!s.open }, { name: 'Juno', level: 'easy', rack: pool.splice(0, 14), open: true }], table: s.table.map(x => x.slice()), pool, turn: 0, pass: 0, log: [], left: 0, over: '', score: '', paused: false, stat: { got: 0, max: 0 } };
+    moved = new Set(); G = newGame([{ name: 'You', rack: s.rack.slice(), open: !!s.open }, { name: 'Juno', level: 'easy', rack: pool.splice(0, 14), open: true }], s.table.map(x => x.slice()), pool, 0);
     me().rack = arrange(me().rack); drawLog(); clean(); begin();
   } else draw();
   $('#tour-t').focus({ preventScroll: true });
@@ -691,7 +694,7 @@ document.addEventListener('click', e => {
   else if (d.choose) { $('#' + d.choose).value = d.v; picks(); $(`[data-choose=${d.choose}][data-v="${d.v}"]`).focus(); }
   else if (d.do === 'where') { where = !where; draw(); }
 });
-let wide = ''; const size = () => innerWidth + 'x' + (innerWidth <= 940 ? innerHeight : 0); addEventListener('resize', () => { if (size() !== wide) { wide = size(); if (G && !drag) return draw(); } arrows(); }); document.addEventListener('scroll', arrows, { capture: true, passive: true }); document.fonts?.ready.then(() => G && arrows());
+let wide = ''; const size = () => innerWidth + 'x' + (small() ? innerHeight : 0); addEventListener('resize', () => { if (size() !== wide) { wide = size(); if (G && !drag) return draw(); } arrows(); }); document.addEventListener('scroll', arrows, { capture: true, passive: true }); document.fonts?.ready.then(() => G && arrows());
 // tips is a panel over the game; on phones and narrow panes the coach is one too
 const PANEL = { coach: ['coaching', 'aside', '#shutCoach', '#openCoach'], tips: ['tips', '.learn', '#shutTips', '#tips'], solve: ['solving', '#solve', '#shutSolve', '#solver'] };
 const panel = name => {
@@ -822,7 +825,7 @@ function picks() {
     let box = s.nextElementSibling;
     if (!box?.matches('.pick')) { box = document.createElement('div'); box.className = 'pick'; box.setAttribute('role', 'group'); box.setAttribute('aria-labelledby', s.id + '-h'); s.after(box); }
     const now = [...s.options].find(o => o.value === s.value) || s.options[0];
-    box.innerHTML = [...s.options].map(o => `<button type="button" data-choose="${s.id}" data-v="${o.value}" aria-label="${o.text}" aria-pressed="${o === now}">${s.id === 's-n' ? castOf(+o.value, l).map(c => `<svg viewBox="0 0 48 48" aria-hidden="true">${FACE[c.n]}</svg>`).join('') : s.id === 's-t' ? short[o.value] : o.text.split(':')[0]}</button>`).join('')
+    box.innerHTML = [...s.options].map(o => `<button type="button" data-choose="${s.id}" data-v="${o.value}" aria-label="${o.text}" aria-pressed="${o === now}">${s.id === 's-n' ? castOf(+o.value, l).map(c => portrait(c.n)).join('') : s.id === 's-t' ? short[o.value] : o.text.split(':')[0]}</button>`).join('')
       + (s.id === 's-l' ? `<p>${now.text.split(': ')[1] || 'Each opponent plays at a different strength'}</p>` : '');
   });
 }

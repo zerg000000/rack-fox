@@ -16,6 +16,7 @@ const name = id => isJ(id) ? 'joker' : COLORS[col(id)] + ' ' + num(id);
 const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
 const tok = ids => ids.map(i => `[[${i}]]`).join(' ');       // UI replaces [[id]] with a small tile
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const setKey = ids => [...ids].sort((a, b) => a - b).join();   // the same tiles in any order
 
 /* ---------- Is this a legal set? Returns display order and joker values ---------- */
 function layout(ids) {
@@ -327,8 +328,7 @@ function plans(table, rack, opened, danger = false) {
 /* ---------- Explainer: compare before and after, write the steps ---------- */
 function explain(tier, table, rack, sets, deep) {     // deep: search harder for the calmest order
   const where = new Map(); table.forEach((s, i) => s.forEach(t => where.set(t, i)));
-  const key = s => [...s].sort((a, b) => a - b).join();
-  const same = new Set(table.map(key)), changed = sets.filter(s => !same.has(key(s)));
+  const same = new Set(table.map(setKey)), changed = sets.filter(s => !same.has(setKey(s)));
   const steps = order(table, changed, where, deep), kinds = new Set(steps.map(x => x.type));
   const name = kinds.has('mix') || kinds.has('split') ? 'full' : kinds.has('add') ? 'add' : 'hand';   // named by what you actually do
   const out = new Set(sets.flat()), played = rack.filter(t => out.has(t)), left = rack.filter(t => !out.has(t));
@@ -377,7 +377,7 @@ function route(table, changed, where, ban, cap) {
   const broken = st => sum(spots, p => bad(p, st));
   const touched = moves.map((m, b) => spots.filter(p => p.bits.includes(b)));
   const change = (st, nx, bits) => { let d = 0; const seen = []; for (const b of bits) for (const p of touched[b]) if (!seen.includes(p)) { seen.push(p); d += bad(p, nx) - bad(p, st); } return d; };   // only these spots can differ
-  const put = (st, bits) => { let r = '', at = 0; for (const b of bits) { r += st.slice(at, b) + '1'; at = b + 1; } return r + st.slice(at); }   // bits in rising order;
+  const put = (st, bits) => { let r = '', at = 0; for (const b of bits) { r += st.slice(at, b) + '1'; at = b + 1; } return r + st.slice(at); }   // bits in rising order
   const options = st => {
     const out = [];
     changed.forEach((_, f) => {
@@ -391,9 +391,9 @@ function route(table, changed, where, ban, cap) {
   };
   const todo = st => { let n = 0, was = -1; moves.forEach((m, b) => { if (st[b] === '0' && m.f !== was) { n++; was = m.f; } }); return n * STEP; };   // moves are grouped by set
   // cheapest-first search; a tiny charge on table tiles puts plays from the rack first
-  const first = '0'.repeat(moves.length), goal = '1'.repeat(moves.length), seen = new Map([[first, { g: 0, b: broken(first) }]]), open = new Map([[0, [first]]]);
+  const first = '0'.repeat(moves.length), goal = '1'.repeat(moves.length), seen = new Map([[first, { g: 0, b: broken(first) }]]), open = new Map();
   const push = (f, st) => { const k = Math.round(f * 100); open.has(k) ? open.get(k).push(st) : open.set(k, [st]); };
-  open.clear(); push(todo(first), first);
+  push(todo(first), first);
   let end = null, n = 0; const done = new Set();
   while (open.size) {
     const k = Math.min(...open.keys()), q = open.get(k), st = q.pop(); if (!q.length) open.delete(k);
@@ -475,7 +475,7 @@ function draws(table, rack, opened) {
 /* ---------- Turn check ---------- */
 function check(base, table, rack, opened) {
   const played = base.rack.filter(i => !rack.includes(i));
-  const shape = t => t.map(s => [...s].sort().join()).sort().join('|');   // a tile put back where it came from is not a change
+  const shape = t => t.map(setKey).sort().join('|');   // a tile put back where it came from is not a change
   const moved = shape(table) !== shape(base.table);
   if (!played.length) return { ok: false, idle: !moved, reason: moved ? 'Play at least one tile from your rack, or reset.' : '' };
   const bad = table.filter(s => !layout(s).ok).length;
@@ -483,8 +483,8 @@ function check(base, table, rack, opened) {
   if (!opened) {
     const mine = new Set(played), fresh = table.filter(s => s.some(i => mine.has(i)));
     if (fresh.some(s => s.some(i => !mine.has(i)))) return { ok: false, reason: 'Your first play may only use your own tiles.' };
-    const keep = new Set(table.map(s => [...s].sort().join()));
-    if (base.table.some(s => !keep.has([...s].sort().join()))) return { ok: false, reason: 'Leave the table as it was until you have opened.' };
+    const keep = new Set(table.map(setKey));
+    if (base.table.some(s => !keep.has(setKey(s)))) return { ok: false, reason: 'Leave the table as it was until you have opened.' };
     const pts = sum(fresh, s => layout(s).sum);
     if (pts < 30) return { ok: false, reason: `Opening needs 30 points. You have ${pts}.` };
   }
@@ -507,6 +507,6 @@ function deck(rnd = Math.random) {
   return d;
 }
 
-const api = {  COLORS, isJ, col, num, kind, points, name, sum, tok, plural, layout, sortTiles, rackSets, solve, solveCalm, plans, explain, applySteps, draws, check, npcPlan, deck, openingSets };
+const api = { isJ, col, num, kind, points, name, tok, plural, setKey, layout, sortTiles, rackSets, solve, solveCalm, plans, explain, applySteps, draws, check, npcPlan, deck, openingSets };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Rummi = api;
 })(typeof self !== 'undefined' ? self : this);

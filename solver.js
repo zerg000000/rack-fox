@@ -2,7 +2,7 @@
    Runs inside the game (index.html) and on its own page (solver.html). A tile is stored as the id of
    its first copy (colour * 26 + number - 1, joker 104); real ids are dealt out when needed. */
 var RackSolver = root => {
-const R = Rummi, { cls, mini, faceOf, strip } = Tiles, KEY = 'rack-fox-solver-1', NEW = -1;
+const R = Rummi, { cls, mini, mark, faceOf, strip } = Tiles, KEY = 'rack-fox-solver-1', NEW = -1;
 const NAMES = ['Red', 'Blue', 'Orange', 'Black'];
 const first = id => R.isJ(id) ? 104 : R.col(id) * 26 + R.num(id) - 1;
 const blank = () => ({ rack: [], sets: [], open: true, at: 'rack' });
@@ -74,7 +74,7 @@ function result() {
     <h3 role="status">${p.wins ? 'You can win now' : `Play ${R.plural(p.played.length, 'tile')}`}</h3>
     ${list.length > 1 ? Tiles.tabs(list, pick, i => `data-sv="pick" data-i="${i}"`, list.findIndex(o => o.best), 'Best') : ''}${Tiles.chosen(p)}
     <ol class="steps">${p.steps.map((x, i) => strip(x, i)).join('')}</ol></div>
-    <div><h3>The table after your play</h3><div class="sv-after">${p.sets.map(x => `<span>${R.layout(x).order.map(t => mini(t).replace('class="m', hit.has(t) ? 'class="m up' : 'class="m')).join('')}</span>`).join('')}</div>
+    <div><h3>The table after your play</h3><div class="sv-after">${p.sets.map(x => `<span>${R.layout(x).order.map(t => hit.has(t) ? mark(t, 'up') : mini(t)).join('')}</span>`).join('')}</div>
     <h3>Left on your rack</h3><p>${p.left.length ? R.sortTiles(p.left).map(mini).join('') : 'Nothing. You win.'}</p>
     <div class="act"><button class="main" data-sv="played">I played this</button>${back}</div>
     <p class="fine">“I played this” updates the tiles, ready for your next turn. Then change what the others did.</p></div></div>`;
