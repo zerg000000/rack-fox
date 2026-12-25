@@ -290,3 +290,11 @@ button:not(.tile,.put,.gset,:disabled):active{transform:scale(.97)}.foe.on svg{a
 @media(max-width:620px) and (max-height:520px){.tools{width:258px}.unfold #aid{flex-basis:calc(100% - 92px)}#aid{flex-basis:124px}.tools #aid #openCoach{flex-basis:40px}.bar{gap:6px}#clock{min-width:0;padding:0 7px}.tools #aid .track button{font-size:14px!important;gap:3px}.bar #end{font-size:16px;min-width:106px;padding:0 4px}}
 @media(prefers-reduced-motion:reduce){#aid,.track::before,.tools #aid .track button{transition:none}}
 #end.skip:not(:disabled){background:var(--ctl);color:inherit}
+/* installed on Android: fullscreen, so the page also lies behind the camera and in the screen's round corners */
+@media(display-mode:fullscreen){
+  :root{--cam:env(safe-area-inset-top,0px);--head:calc(56px + var(--cam))}
+  main,.sv-head,.homebar{padding-top:var(--cam)}.homebar{height:var(--head)}
+  .rackbox,.sv-pad{padding-bottom:max(16px,env(safe-area-inset-bottom,0px))}
+}
+@media(display-mode:fullscreen) and (max-height:520px){:root{--head:calc(46px + var(--cam))}.homebar{height:calc(56px + var(--cam))}}
+@media(display-mode:fullscreen) and (min-width:900px){.solver-page .sv-pad{top:calc(68px + var(--cam))}}

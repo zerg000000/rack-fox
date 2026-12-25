@@ -6,9 +6,9 @@
  "lang": "en",
  "start_url": "./",
  "scope": "./",
- "display": "standalone",
+ "display": "fullscreen",
  "background_color": "#0e6a70",
- "theme_color": "#b27336",
+ "theme_color": "#0e6a70",
  "categories": [
   "games"
  ],
