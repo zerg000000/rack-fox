@@ -15,7 +15,9 @@ Or open `index.html` in a browser. There is no build step and nothing to install
 - `solver.js`: "Solve my table", where you enter the tiles of a real game. It opens inside the game
   (`index.html#solver`) and has its own page for search, `solver.html`.
 - `sw.js`: lets the website version reopen without internet. Unused when opened as a file.
-- `manifest.webmanifest`, `icon*`: name and icons for the home screen.
+- `manifest.webmanifest`, `icon*`: name and icons for the home screen. Its `theme_color` is the
+  rack's lower edge (`--wood2`), because an installed app on Android paints the navigation bar with it.
+  The bar at the top follows the `theme-color` tag in each page instead.
 - `test/engine.test.js`: run with `node --test test/*.test.js`. Compares the solver with
   brute force on 250 positions, plays 25 full games, and checks the solver's "waiting for" draws
   against the full planner.
